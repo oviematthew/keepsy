@@ -1,0 +1,139 @@
+const api = window.keepsy;
+const $list = document.getElementById("list");
+const $q = document.getElementById("q");
+const $empty = document.getElementById("empty");
+const $filters = document.getElementById("filters");
+
+let clips = [];
+let view = [];
+let selected = 0;
+let filter = "all";
+let seen = new Set();
+let isMac = true;
+
+const ICONS = {
+  text: '<svg viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
+  link: '<svg viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8"/></svg>',
+  email: '<svg viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/></svg>',
+  code: '<svg viewBox="0 0 16 16"><path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>',
+  json: "{ }",
+};
+
+function ago(ts) {
+  const s = Math.max(1, Math.round((Date.now() - ts) / 1000));
+  if (s < 60) return "now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  return d < 7 ? `${d}d` : new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function esc(s) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function apply() {
+  const q = $q.value.trim().toLowerCase();
+  view = clips.filter((c) => {
+    if (filter === "pinned" && !c.pinned) return false;
+    if (filter !== "all" && filter !== "pinned" && c.type !== filter) return false;
+    return !q || c.text.toLowerCase().includes(q);
+  });
+  selected = Math.min(selected, Math.max(0, view.length - 1));
+  render();
+}
+
+function render() {
+  $empty.hidden = view.length > 0;
+  if (!view.length && clips.length) {
+    $empty.querySelector(".empty-title").textContent = "No matching clips";
+    $empty.querySelector("p:last-child").textContent = "Try a different word or filter.";
+  } else {
+    $empty.querySelector(".empty-title").textContent = "Nothing saved yet";
+    $empty.querySelector("p:last-child").textContent = "Copy something anywhere on your computer and it lands here.";
+  }
+
+  $list.innerHTML = view
+    .map((c, i) => {
+      const glyph =
+        c.type === "color"
+          ? `<span class="glyph swatch" data-color="${esc(c.text.trim())}"></span>`
+          : `<span class="glyph">${ICONS[c.type] || ICONS.text}</span>`;
+      const fresh = !seen.has(c.id) && seen.size ? " fresh" : "";
+      return `<li class="clip is-${c.type}${fresh}" role="option" data-i="${i}" aria-selected="${i === selected}">
+        ${glyph}
+        <div class="body"><div class="text">${esc(c.text.trim().slice(0, 400))}</div></div>
+        <span class="when">${c.pinned ? '<span class="pin-dot" title="Pinned"></span>' : ""}${ago(c.lastUsedAt)}</span>
+      </li>`;
+    })
+    .join("");
+  // CSP blocks inline style attributes, so set swatch colours via the DOM.
+  $list.querySelectorAll(".swatch").forEach((el) => (el.style.background = el.dataset.color));
+  clips.forEach((c) => seen.add(c.id));
+  const el = $list.children[selected];
+  if (el) el.scrollIntoView({ block: "nearest" });
+}
+
+function select(i) {
+  if (!view.length) return;
+  selected = (i + view.length) % view.length;
+  [...$list.children].forEach((el, idx) => el.setAttribute("aria-selected", idx === selected));
+  $list.children[selected].scrollIntoView({ block: "nearest" });
+}
+
+const current = () => view[selected];
+
+$q.addEventListener("input", () => { selected = 0; apply(); });
+
+$filters.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  filter = b.dataset.f;
+  [...$filters.children].forEach((x) => x.setAttribute("aria-pressed", x === b));
+  selected = 0;
+  apply();
+  $q.focus();
+});
+
+$list.addEventListener("mousemove", (e) => {
+  const li = e.target.closest(".clip");
+  if (li && +li.dataset.i !== selected) select(+li.dataset.i);
+});
+$list.addEventListener("click", (e) => {
+  const li = e.target.closest(".clip");
+  if (!li) return;
+  const c = view[+li.dataset.i];
+  if (c.type === "link" && (e.metaKey || e.ctrlKey)) api.openLink(c.text.trim());
+  else api.copy(c.id);
+});
+
+document.addEventListener("keydown", (e) => {
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  const c = current();
+  if (e.key === "ArrowDown") { e.preventDefault(); select(selected + 1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); select(selected - 1); }
+  else if (e.key === "Enter" && c) { e.preventDefault(); api.copy(c.id); }
+  else if (e.key === "Escape") { if ($q.value) { $q.value = ""; apply(); } else api.hide(); }
+  else if (mod && e.key.toLowerCase() === "p" && c) { e.preventDefault(); api.pin(c.id); }
+  else if (mod && e.key === "Backspace" && c) { e.preventDefault(); api.remove(c.id); }
+  else if (e.key === "Tab") {
+    e.preventDefault();
+    const btns = [...$filters.children];
+    const idx = btns.findIndex((b) => b.dataset.f === filter);
+    btns[(idx + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].click();
+  }
+});
+
+api.onUpdate((next) => { clips = next; apply(); });
+api.onShown(() => { selected = 0; $q.select(); $q.focus(); apply(); });
+
+(async () => {
+  const meta = await api.meta();
+  isMac = meta.platform === "darwin";
+  if (!isMac) document.querySelectorAll("kbd[data-mod]").forEach((k) => (k.textContent = "Ctrl"));
+  clips = await api.list();
+  apply();
+  $q.focus();
+})();

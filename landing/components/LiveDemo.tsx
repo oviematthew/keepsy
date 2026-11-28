@@ -1,0 +1,135 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+type Kind = "text" | "link" | "color" | "code" | "json" | "email";
+type Clip = { id: number; text: string; type: Kind; pinned?: boolean; at: number; fresh?: boolean };
+
+function detect(text: string): Kind {
+  const t = text.trim();
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(t)) return "color";
+  if (/^https?:\/\/\S+$/i.test(t)) return "link";
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return "email";
+  if (/^[[{]/.test(t)) { try { JSON.parse(t); return "json"; } catch {} }
+  if (t.includes("\n") && /[;{}]\s*$|^\s*(const|let|function|import|export|return)\b/m.test(t)) return "code";
+  return "text";
+}
+
+const now = Date.now();
+const SEED: Clip[] = [
+  { id: 1, text: "#C9A227", type: "color", pinned: true, at: now - 86400e3 * 2 },
+  { id: 2, text: "Meeting moved to Thursday at 2pm, same room.", type: "text", at: now - 60e3 * 3 },
+  { id: 3, text: "https://github.com/oviematthew", type: "link", at: now - 60e3 * 14 },
+  { id: 4, text: "const total = items.reduce((sum, i) => sum + i.price, 0);\nreturn total;", type: "code", at: now - 60e3 * 52 },
+  { id: 5, text: '{ "theme": "dark", "beta": true }', type: "json", at: now - 3600e3 * 3 },
+  { id: 6, text: "hello@keepsy.app", type: "email", at: now - 3600e3 * 26 },
+];
+
+function ago(ts: number) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return "now";
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
+}
+
+function Glyph({ clip }: { clip: Clip }) {
+  if (clip.type === "color") return <span className="jg jg-swatch" style={{ background: clip.text }} />;
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const icons: Record<string, React.ReactNode> = {
+    text: <path d="M3 4h10M3 8h10M3 12h6" {...p} />,
+    link: <><path d="M7 9a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8" {...p} /><path d="M9 7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8" {...p} /></>,
+    email: <><rect x="2" y="3.5" width="12" height="9" rx="1.5" {...p} /><path d="m2.5 4.5 5.5 4 5.5-4" {...p} /></>,
+    code: <path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5" {...p} />,
+  };
+  if (clip.type === "json") return <span className="jg jg-json">{"{ }"}</span>;
+  return (
+    <span className="jg">
+      <svg viewBox="0 0 16 16" width="14" height="14">{icons[clip.type]}</svg>
+    </span>
+  );
+}
+
+export default function LiveDemo() {
+  const [clips, setClips] = useState<Clip[]>(SEED);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const [copied, setCopied] = useState<number | null>(null);
+  const idRef = useRef(100);
+  const ownWrite = useRef("");
+
+  useEffect(() => {
+    const onCopy = () => {
+      const text = window.getSelection()?.toString() ?? "";
+      if (!text.trim() || text === ownWrite.current) return;
+      setClips((prev) => {
+        const rest = prev.filter((c) => c.text !== text);
+        return [{ id: idRef.current++, text, type: detect(text), at: Date.now(), fresh: true }, ...rest].slice(0, 30);
+      });
+      setSel(0);
+      setQ("");
+    };
+    document.addEventListener("copy", onCopy);
+    return () => document.removeEventListener("copy", onCopy);
+  }, []);
+
+  const view = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const list = [...clips].sort((a, b) => (a.pinned === b.pinned ? b.at - a.at : a.pinned ? -1 : 1));
+    return s ? list.filter((c) => c.text.toLowerCase().includes(s)) : list;
+  }, [clips, q]);
+
+  async function copy(c: Clip) {
+    ownWrite.current = c.text;
+    try { await navigator.clipboard.writeText(c.text); } catch {}
+    setCopied(c.id);
+    setTimeout(() => setCopied(null), 1200);
+  }
+
+  return (
+    <figure className="livedemo">
+      <div className="demo-window" role="application" aria-label="Keepsy demo">
+        <div className="demo-search">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <input
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setSel(0); }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, view.length - 1)); }
+              if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
+              if (e.key === "Enter" && view[sel]) copy(view[sel]);
+            }}
+            placeholder="Search your clips"
+            aria-label="Search clips"
+          />
+        </div>
+        <ol className="demo-list">
+          {view.map((c, i) => (
+            <li
+              key={c.id}
+              className={`demo-clip is-${c.type}${c.fresh ? " fresh" : ""}`}
+              aria-selected={i === sel}
+              onMouseEnter={() => setSel(i)}
+              onClick={() => copy(c)}
+            >
+              <Glyph clip={c} />
+              <span className="demo-text">{c.text.trim()}</span>
+              <span className="demo-when">
+                {copied === c.id ? "Copied" : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
+              </span>
+            </li>
+          ))}
+          {view.length === 0 && <li className="demo-none">No matching clips</li>}
+        </ol>
+        <div className="demo-keys">
+          <span><kbd>↵</kbd> Copy</span>
+          <span><kbd>⌘</kbd><kbd>P</kbd> Pin</span>
+          <span className="push"><kbd>esc</kbd> Close</span>
+        </div>
+      </div>
+      <figcaption>Try it. Select any text on this page and copy it.</figcaption>
+    </figure>
+  );
+}
