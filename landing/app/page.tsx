@@ -1,6 +1,7 @@
 import Mark from "@/components/Mark";
 import LiveDemo from "@/components/LiveDemo";
 import Downloads from "@/components/Downloads";
+import ThemeToggle from "@/components/ThemeToggle";
 import { GITHUB } from "@/lib/site";
 
 const KINDS = [
@@ -20,6 +21,7 @@ export default function Home() {
         <nav>
           <a href="#install">Install</a>
           <a href={GITHUB}>GitHub</a>
+          <ThemeToggle />
         </nav>
       </header>
 

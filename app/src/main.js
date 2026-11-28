@@ -1,13 +1,17 @@
 const {
   app, BrowserWindow, Tray, Menu, clipboard, globalShortcut,
-  ipcMain, screen, shell, nativeImage,
+  ipcMain, screen, shell, nativeImage, nativeTheme,
 } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const { Store } = require("./store");
 
 const isMac = process.platform === "darwin";
 const HOTKEYS = ["CommandOrControl+Shift+V", "Alt+Shift+V"];
 const POLL_MS = 500;
+const THEMES = [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]];
+// Windows has no transparency here, so the window needs a matching solid colour.
+const windowColor = () => (nativeTheme.shouldUseDarkColors ? "#1B2A2F" : "#F4F8F6");
 
 let win = null;
 let tray = null;
@@ -18,6 +22,31 @@ let activeHotkey = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => showWindow());
+// macOS doesn't start a second instance when you open a running app from
+// Applications or Spotlight. It sends "activate" instead.
+app.on("activate", () => showWindow());
+
+const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
+
+function loadTheme() {
+  try {
+    const { theme } = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
+    if (THEMES.some(([value]) => value === theme)) return theme;
+  } catch {}
+  return "system";
+}
+
+// Setting themeSource updates prefers-color-scheme in the window's CSS.
+function setTheme(theme) {
+  nativeTheme.themeSource = theme;
+  try {
+    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify({ theme }));
+  } catch (err) {
+    console.error("Could not save theme:", err);
+  }
+  refreshTray();
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -30,7 +59,7 @@ function createWindow() {
     skipTaskbar: true,
     alwaysOnTop: true,
     transparent: isMac,
-    backgroundColor: isMac ? "#00000000" : "#1B2A2F",
+    backgroundColor: isMac ? "#00000000" : windowColor(),
     vibrancy: isMac ? "under-window" : undefined,
     visualEffectState: "active",
     roundedCorners: true,
@@ -128,6 +157,15 @@ function buildTrayMenu() {
       checked: login,
       click: (item) => { app.setLoginItemSettings({ openAtLogin: item.checked }); },
     },
+    {
+      label: "Appearance",
+      submenu: THEMES.map(([value, label]) => ({
+        label,
+        type: "radio",
+        checked: nativeTheme.themeSource === value,
+        click: () => setTheme(value),
+      })),
+    },
     { label: "Show clips.json", click: () => { store.flush(); shell.showItemInFolder(store.file); } },
     { type: "separator" },
     { label: "Clear history (keeps pinned)", click: () => { store.clearUnpinned(); broadcast(); } },
@@ -166,6 +204,7 @@ ipcMain.handle("clips:copy", async (_e, id) => {
 ipcMain.handle("clips:pin", (_e, id) => { store.togglePin(id); broadcast(); });
 ipcMain.handle("clips:delete", (_e, id) => { store.remove(id); broadcast(); });
 ipcMain.handle("app:hide", () => win.hide());
+ipcMain.handle("app:toggle-theme", () => setTheme(nativeTheme.shouldUseDarkColors ? "light" : "dark"));
 ipcMain.handle("app:open-link", (_e, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
 });
@@ -180,7 +219,9 @@ app.whenReady().then(async () => {
   if (isMac) app.dock.hide();
   store = new Store(app.getPath("userData"));
   lastText = (await clipboard.readText()) || "";
+  nativeTheme.themeSource = loadTheme();
   createWindow();
+  if (!isMac) nativeTheme.on("updated", () => win.setBackgroundColor(windowColor()));
   createTray();
   registerHotkey();
   refreshTray();

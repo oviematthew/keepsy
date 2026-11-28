@@ -97,6 +97,11 @@ $filters.addEventListener("click", (e) => {
   $q.focus();
 });
 
+document.getElementById("theme").addEventListener("click", () => {
+  api.toggleTheme();
+  $q.focus();
+});
+
 $list.addEventListener("mousemove", (e) => {
   const li = e.target.closest(".clip");
   if (li && +li.dataset.i !== selected) select(+li.dataset.i);
