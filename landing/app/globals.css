@@ -76,7 +76,7 @@ kbd {
 .theme-toggle .sun, :root[data-theme="dark"] .theme-toggle .moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .sun { display: block; }
 .nav nav a { text-decoration: none; font-weight: 500; font-size: 15px; color: var(--text-soft); }
-.nav nav a:hover { color: var(--ink); }
+.nav nav a:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
 /* hero */
 .hero {
@@ -220,6 +220,8 @@ kbd {
 
 .foot { display: flex; gap: 28px; align-items: center; padding: 28px 0 48px; font-size: 14px; color: var(--text-soft); }
 .foot > a { margin-left: auto; }
+.foot a { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--text-soft); text-underline-offset: 4px; }
+.foot a:hover { color: var(--accent); text-decoration-color: currentColor; text-decoration-thickness: 2px; }
 
 @media (max-width: 900px) {
   .hero, .keyboard-inner, .local, .install-cols { grid-template-columns: 1fr; }
