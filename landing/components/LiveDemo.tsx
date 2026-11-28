@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
+import DemoPanel, { type Panel } from "@/components/DemoPanel";
 
 type Kind = "text" | "link" | "color" | "code" | "json" | "email";
 type Clip = { id: number; text: string; type: Kind; pinned?: boolean; at: number; fresh?: boolean };
@@ -69,11 +70,16 @@ export default function LiveDemo() {
   const idRef = useRef(100);
   const ownWrite = useRef("");
   const listRef = useRef<HTMLOListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
 
   useEffect(() => {
     const onCopy = () => {
       const text = window.getSelection()?.toString() ?? "";
-      if (!text.trim() || text === ownWrite.current) return;
+      if (pausedRef.current || !text.trim() || text === ownWrite.current) return;
       setClips((prev) => {
         const pinned = prev.find((c) => c.text === text)?.pinned;
         const rest = prev.filter((c) => c.text !== text);
@@ -110,7 +116,8 @@ export default function LiveDemo() {
   function onKey(e: React.KeyboardEvent) {
     const mod = e.metaKey || e.ctrlKey;
     const clip = view[selected];
-    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    if (mod && e.key === ",") { e.preventDefault(); setPanel("settings"); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
     else if (e.key === "Enter" && clip) copy(clip);
     else if (e.key === "Escape") { setQ(""); setSel(0); }
@@ -124,6 +131,20 @@ export default function LiveDemo() {
   }
 
   const remove = (id: number) => setClips((prev) => prev.filter((c) => c.id !== id));
+
+  function closePanel() {
+    setPanel(null);
+    // Wait for the search box to be visible again before focusing it.
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+
+  // What the app would have written to clips.json.
+  const json = () =>
+    JSON.stringify(
+      { version: 1, clips: clips.map((c) => ({ text: c.text, type: c.type, pinned: !!c.pinned, createdAt: Math.round(c.at) })) },
+      null,
+      2,
+    );
 
   async function copy(c: Clip) {
     ownWrite.current = c.text;
@@ -139,65 +160,89 @@ export default function LiveDemo() {
           <span className="demo-lights" aria-hidden="true"><i /><i /><i /></span>
           Keepsy
         </div>
-        <div className="demo-search">
-          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          <input
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setSel(0); }}
-            onKeyDown={onKey}
-            placeholder="Search your clips"
-            aria-label="Search clips"
-          />
-          <ThemeToggle />
-        </div>
-        <div className="demo-filters" role="group" aria-label="Filter clips">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              onClick={() => { setFilter(f.id); setSel(0); }}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <ol className="demo-list" ref={listRef}>
-          {view.map((c, i) => (
-            <li
-              key={c.id}
-              className={`demo-clip is-${c.type}${c.fresh ? " fresh" : ""}`}
-              aria-selected={i === selected}
-              onMouseEnter={() => setSel(i)}
-              onClick={() => copy(c)}
-            >
-              <Glyph clip={c} />
-              <span className="demo-text">{c.text.trim()}</span>
-              <span className="demo-when">
-                {copied === c.id ? "Copied" : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
-              </span>
-              <button
-                type="button"
-                className="demo-delete"
-                tabIndex={-1}
-                aria-label="Delete clip"
-                title="Delete"
-                onClick={(e) => { e.stopPropagation(); remove(c.id); }}
-              >
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4M6.5 6.5v4.5M9.5 6.5v4.5" /></svg>
+        <div className="demo-body">
+          <div className={`demo-main${panel ? " is-hidden" : ""}`}>
+            <div className="demo-search">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              <input
+                ref={inputRef}
+                value={q}
+                onChange={(e) => { setQ(e.target.value); setSel(0); }}
+                onKeyDown={onKey}
+                placeholder="Search your clips"
+                aria-label="Search clips"
+              />
+              <button type="button" className="demo-icon" onClick={() => setPanel("file")} aria-label="Show clips.json" title="Show clips.json">
+                <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.5l2 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
               </button>
-            </li>
-          ))}
-          {view.length === 0 && <li className="demo-none">No matching clips</li>}
-        </ol>
-        <div className="demo-keys">
-          <span><kbd>↵</kbd> Copy</span>
-          <span><kbd>⌘</kbd><kbd>P</kbd> Pin</span>
-          <span><kbd>⌘</kbd><kbd>⌫</kbd> Delete</span>
-          <span className="push"><kbd>esc</kbd> Clear</span>
+              <ThemeToggle />
+              <button type="button" className="demo-icon" onClick={() => setPanel("settings")} aria-label="Settings" title="Settings">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+              </button>
+            </div>
+            <div className="demo-filters" role="group" aria-label="Filter clips">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filter === f.id}
+                  onClick={() => { setFilter(f.id); setSel(0); }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <ol className="demo-list" ref={listRef}>
+              {view.map((c, i) => (
+                <li
+                  key={c.id}
+                  className={`demo-clip is-${c.type}${c.fresh ? " fresh" : ""}`}
+                  aria-selected={i === selected}
+                  onMouseEnter={() => setSel(i)}
+                  onClick={() => copy(c)}
+                >
+                  <Glyph clip={c} />
+                  <span className="demo-text">{c.text.trim()}</span>
+                  <span className="demo-when">
+                    {copied === c.id ? "Copied" : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
+                  </span>
+                  <button
+                    type="button"
+                    className="demo-delete"
+                    tabIndex={-1}
+                    aria-label="Delete clip"
+                    title="Delete"
+                    onClick={(e) => { e.stopPropagation(); remove(c.id); }}
+                  >
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4M6.5 6.5v4.5M9.5 6.5v4.5" /></svg>
+                  </button>
+                </li>
+              ))}
+              {view.length === 0 && <li className="demo-none">No matching clips</li>}
+            </ol>
+            <div className="demo-keys">
+              <span><kbd>↵</kbd> Copy</span>
+              <span><kbd>⌘</kbd><kbd>P</kbd> Pin</span>
+              <span><kbd>⌘</kbd><kbd>⌫</kbd> Delete</span>
+              <span className="push"><kbd>esc</kbd> Clear</span>
+            </div>
+          </div>
+          {panel && (
+            <DemoPanel
+              panel={panel}
+              json={json()}
+              count={clips.length}
+              pinned={clips.filter((c) => c.pinned).length}
+              paused={paused}
+              onPause={setPaused}
+              onClear={() => setClips((prev) => prev.filter((c) => c.pinned))}
+              onFile={() => setPanel("file")}
+              onClose={closePanel}
+            />
+          )}
         </div>
       </div>
       <figcaption>Try it. Select any text on this page and copy it.</figcaption>

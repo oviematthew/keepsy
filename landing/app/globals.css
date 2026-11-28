@@ -167,6 +167,33 @@ kbd {
 .demo-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 12px 18px; border-top: 1px solid var(--d-line); font-size: 12px; color: var(--d-soft); }
 .demo-keys .push { margin-left: auto; }
 .demo-keys kbd { background: var(--d-bg-2); color: var(--d-text); border-color: var(--d-edge); font-size: 11px; }
+.demo-search { gap: 6px; }
+.demo-search > svg { margin-right: 4px; }
+.demo-icon { flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--d-soft); cursor: pointer; }
+.demo-icon:hover { background: var(--d-bg-2); color: var(--d-text); }
+/* Settings and the file view cover the clip list, so the window keeps its size. */
+.demo-body { position: relative; }
+.demo-main.is-hidden { visibility: hidden; }
+.demo-panel { position: absolute; inset: 0; overflow-y: auto; padding: 4px 14px 16px; background: var(--d-bg); scrollbar-width: thin; scrollbar-color: var(--d-edge) transparent; }
+.demo-panel-head { display: flex; align-items: center; gap: 8px; }
+.demo-panel h3 { font: 700 18px/1.2 var(--sans); color: var(--d-text); }
+.demo-panel h4 { margin: 14px 4px 6px; font: 600 12px/1.4 var(--sans); color: var(--d-soft); }
+.demo-card { margin: 0; border: 1px solid var(--d-line); border-radius: 10px; background: var(--d-bg-2); }
+.demo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; font-size: 13px; }
+.demo-row + .demo-row { border-top: 1px solid var(--d-line); }
+.demo-row dd { margin: 0; flex: none; }
+.demo-row kbd { background: var(--d-bg); color: var(--d-text); border-color: var(--d-edge); font-size: 11px; }
+.demo-hint { display: block; font-size: 12px; color: var(--d-soft); }
+p.demo-hint.demo-row { display: flex; }
+.demo-panel > p { margin: 8px 4px; }
+.demo-panel pre { margin: 0; padding: 12px; overflow-x: auto; border-radius: 10px; background: var(--d-bg-2); font: 12px/1.6 var(--mono); font-variant-ligatures: none; }
+.demo-button { flex: none; padding: 8px 11px; border: 1px solid var(--d-edge); border-radius: 7px; background: var(--d-bg); color: var(--d-text); font: 600 12px/1 var(--sans); cursor: pointer; }
+.demo-button.danger { background: var(--plum); border-color: var(--plum); color: #fff; }
+.demo-segmented { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--d-bg); }
+.demo-segmented button { padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: var(--d-soft); font: 500 12px/1 var(--sans); cursor: pointer; }
+.demo-segmented button[aria-pressed="true"] { background: var(--d-text); color: var(--d-bg); }
+label.demo-row { cursor: pointer; }
+.demo-row input { flex: none; width: 16px; height: 16px; accent-color: var(--plum); cursor: pointer; }
 .livedemo figcaption { margin-top: 22px; font-size: 15px; color: var(--text-soft); text-align: center; }
 
 @media (prefers-reduced-motion: no-preference) {

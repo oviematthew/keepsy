@@ -79,6 +79,7 @@ export default function Home() {
                 <div><dt><kbd>⌘</kbd><kbd>P</kbd></dt><dd>Pin or unpin</dd></div>
                 <div><dt><kbd>⌘</kbd><kbd>⌫</kbd></dt><dd>Delete the clip</dd></div>
                 <div><dt><kbd>tab</kbd></dt><dd>Switch filter</dd></div>
+                <div><dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Open settings</dd></div>
               </dl>
             </div>
           </div>
