@@ -23,6 +23,9 @@
           <svg class="sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/></svg>
           <svg class="moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg>
         </button>
+        <button id="open-settings" class="icon-button" type="button" tabindex="-1" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
       </div>
       <nav class="filters" id="filters" aria-label="Filter clips">
         <button data-f="all" aria-pressed="true">All</button>
@@ -39,6 +42,75 @@
       <p class="empty-title">Nothing saved yet</p>
       <p>Copy something anywhere on your computer and it lands here.</p>
     </div>
+
+    <section id="settings" class="settings" aria-labelledby="settings-title" hidden>
+      <header class="settings-head">
+        <button id="back" class="icon-button" type="button" aria-label="Back to clips" title="Back (esc)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6"/></svg>
+        </button>
+        <h1 id="settings-title">Settings</h1>
+      </header>
+
+      <h2>Updates</h2>
+      <div class="card">
+        <div class="row">
+          <div><p>Current version</p><p class="hint" id="version"></p></div>
+          <button id="check" class="button" type="button">Check for updates</button>
+        </div>
+        <div class="row">
+          <p class="hint" id="update-status" role="status"></p>
+          <button id="download" class="button primary" type="button" hidden>Download</button>
+        </div>
+      </div>
+
+      <h2>General</h2>
+      <div class="card">
+        <div class="row">
+          <p id="theme-label">Appearance</p>
+          <div class="segmented" id="themes" role="group" aria-labelledby="theme-label">
+            <button type="button" data-theme-choice="system">System</button>
+            <button type="button" data-theme-choice="light">Light</button>
+            <button type="button" data-theme-choice="dark">Dark</button>
+          </div>
+        </div>
+        <label class="row"><span>Open at login</span><input type="checkbox" id="login" /></label>
+        <label class="row"><span>Pause saving<span class="hint">New copies aren't saved while this is on.</span></span><input type="checkbox" id="paused" /></label>
+      </div>
+
+      <h2>Opening Keepsy</h2>
+      <div class="card">
+        <div class="row"><p>From any app, press</p><kbd id="hotkey"></kbd></div>
+        <div class="row"><p data-win="Click the Keepsy icon in the system tray.">Click the Keepsy icon in the menu bar, then Open Keepsy.</p></div>
+        <div class="row"><p data-win="Or open Keepsy from the Start menu or taskbar.">Or click it in the Dock, or open it from Applications or Spotlight.</p></div>
+        <div class="row"><p class="hint">Closing the window keeps Keepsy saving clips. To stop it, choose Quit Keepsy from the icon's menu.</p></div>
+      </div>
+
+      <h2>Shortcuts</h2>
+      <dl class="card shortcuts">
+        <div class="row"><dt>Move through clips</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div>
+        <div class="row"><dt>Copy the clip and close</dt><dd><kbd>↵</kbd></dd></div>
+        <div class="row"><dt>Pin or unpin</dt><dd><kbd data-mod>⌘</kbd><kbd>P</kbd></dd></div>
+        <div class="row"><dt>Delete the clip</dt><dd><kbd data-mod>⌘</kbd><kbd>⌫</kbd></dd></div>
+        <div class="row"><dt>Switch filter</dt><dd><kbd>tab</kbd></dd></div>
+        <div class="row"><dt>Open a link in your browser</dt><dd><kbd data-mod>⌘</kbd><kbd>click</kbd></dd></div>
+        <div class="row"><dt>Settings</dt><dd><kbd data-mod>⌘</kbd><kbd>,</kbd></dd></div>
+        <div class="row"><dt>Clear search, then close</dt><dd><kbd>esc</kbd></dd></div>
+      </dl>
+
+      <h2>History</h2>
+      <div class="card">
+        <div class="row">
+          <div><p>clips.json</p><p class="hint" id="count"></p></div>
+          <button id="settings-file" class="button" type="button">Show file</button>
+        </div>
+        <div class="row">
+          <div><p>Clear history</p><p class="hint">Pinned clips are kept. This can't be undone.</p></div>
+          <button id="clear" class="button" type="button">Clear</button>
+        </div>
+      </div>
+
+      <button id="source" class="textlink" type="button">Keepsy on GitHub</button>
+    </section>
 
     <footer class="keys">
       <span><kbd>↵</kbd> Copy</span>

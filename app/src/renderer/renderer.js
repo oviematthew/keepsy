@@ -3,6 +3,10 @@ const $list = document.getElementById("list");
 const $q = document.getElementById("q");
 const $empty = document.getElementById("empty");
 const $filters = document.getElementById("filters");
+const $ = (id) => document.getElementById(id);
+const $panel = document.querySelector(".panel");
+const $settings = $("settings");
+const REPO_URL = "https://github.com/oviematthew/keepsy";
 
 let clips = [];
 let view = [];
@@ -74,6 +78,7 @@ function render() {
   // CSP blocks inline style attributes, so set swatch colours via the DOM.
   $list.querySelectorAll(".swatch").forEach((el) => (el.style.background = el.dataset.color));
   clips.forEach((c) => seen.add(c.id));
+  $("count").textContent = `${clips.length} saved, ${clips.filter((c) => c.pinned).length} pinned`;
   const el = $list.children[selected];
   if (el) el.scrollIntoView({ block: "nearest" });
 }
@@ -122,8 +127,89 @@ $list.addEventListener("click", (e) => {
   else api.copy(c.id);
 });
 
+// ---------- settings ----------
+let clearTimer = null;
+
+function showSettings(s) {
+  $("version").textContent = `Keepsy ${s.version}`;
+  $("download").hidden = !s.latest;
+  let status = "Not checked yet.";
+  if (s.lastCheck) {
+    const time = new Date(s.lastCheck.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    if (s.lastCheck.failed) status = `Couldn't check at ${time}. Check your connection and try again.`;
+    else status = `No newer version found. Checked at ${time}.`;
+  }
+  if (s.latest) status = `Version ${s.latest} is available.`;
+  $("update-status").textContent = status;
+  [...$("themes").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeChoice === s.theme));
+  $("login").checked = s.openAtLogin;
+  $("paused").checked = s.paused;
+  $("hotkey").textContent = s.hotkey;
+}
+
+function resetClear() {
+  clearTimeout(clearTimer);
+  clearTimer = null;
+  $("clear").textContent = "Clear";
+  $("clear").classList.remove("danger");
+}
+
+async function openSettings() {
+  showSettings(await api.settings());
+  $panel.classList.add("in-settings");
+  $settings.hidden = false;
+  $("back").focus();
+}
+
+function closeSettings() {
+  resetClear();
+  $panel.classList.remove("in-settings");
+  $settings.hidden = true;
+  $q.focus();
+}
+
+$("open-settings").addEventListener("click", openSettings);
+$("back").addEventListener("click", closeSettings);
+$("check").addEventListener("click", async () => {
+  $("check").disabled = true;
+  $("update-status").textContent = "Checking…";
+  try {
+    showSettings(await api.checkUpdate());
+  } finally {
+    $("check").disabled = false;
+  }
+});
+$("download").addEventListener("click", () => api.downloadUpdate());
+$("themes").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (b) showSettings(await api.setSetting("theme", b.dataset.themeChoice));
+});
+$("login").addEventListener("change", async (e) => showSettings(await api.setSetting("openAtLogin", e.target.checked)));
+$("paused").addEventListener("change", async (e) => showSettings(await api.setSetting("paused", e.target.checked)));
+$("settings-file").addEventListener("click", () => api.showFile());
+// Clearing takes a second click, because it can't be undone.
+$("clear").addEventListener("click", () => {
+  if (clearTimer) {
+    api.clearHistory();
+    resetClear();
+    return;
+  }
+  $("clear").textContent = "Click to confirm";
+  $("clear").classList.add("danger");
+  clearTimer = setTimeout(resetClear, 4000);
+});
+$("source").addEventListener("click", () => api.openLink(REPO_URL));
+api.onSettings(showSettings);
+api.onOpenSettings(openSettings);
+
 document.addEventListener("keydown", (e) => {
   const mod = isMac ? e.metaKey : e.ctrlKey;
+  if (mod && e.key === ",") { e.preventDefault(); openSettings(); return; }
+  // In settings, keys keep their usual behaviour. Escape goes back.
+  if (!$settings.hidden) {
+    if (e.key === "Escape") { e.preventDefault(); closeSettings(); }
+    return;
+  }
   const c = current();
   if (e.key === "ArrowDown") { e.preventDefault(); select(selected + 1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); select(selected - 1); }
@@ -140,12 +226,15 @@ document.addEventListener("keydown", (e) => {
 });
 
 api.onUpdate((next) => { clips = next; apply(); });
-api.onShown(() => { selected = 0; $q.select(); $q.focus(); apply(); });
+api.onShown(() => { closeSettings(); selected = 0; $q.select(); apply(); });
 
 (async () => {
   const meta = await api.meta();
   isMac = meta.platform === "darwin";
-  if (!isMac) document.querySelectorAll("kbd[data-mod]").forEach((k) => (k.textContent = "Ctrl"));
+  if (!isMac) {
+    document.querySelectorAll("kbd[data-mod]").forEach((k) => (k.textContent = "Ctrl"));
+    document.querySelectorAll("[data-win]").forEach((el) => (el.textContent = el.dataset.win));
+  }
   clips = await api.list();
   apply();
   $q.focus();

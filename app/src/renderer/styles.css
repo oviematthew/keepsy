@@ -161,3 +161,32 @@ kbd + kbd { margin-left: -1px; }
   .clip.fresh { animation: drop .35s cubic-bezier(.2,.8,.2,1); }
   @keyframes drop { from { transform: translateY(-6px); opacity: 0; } }
 }
+
+/* settings, shown in place of the clip list */
+.panel.in-settings > :is(.top, .list, .empty, .keys) { display: none; }
+.settings { grid-row: 2 / -1; min-height: 0; overflow-y: auto; padding: 6px 14px 16px; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.settings[hidden] { display: none; }
+.settings-head { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; }
+.settings h1 { font-size: 18px; letter-spacing: -0.01em; }
+.settings h2 { font-size: 12px; font-weight: 600; color: var(--text-soft); margin: 14px 4px 6px; }
+.card { border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+.row + .row { border-top: 1px solid var(--line); }
+.hint { display: block; color: var(--text-soft); font-size: 12px; }
+.button { flex: none; font: 600 12px/1 var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--edge); border-radius: 7px; padding: 8px 11px; cursor: pointer; }
+.button:disabled { opacity: .6; cursor: default; }
+.button.primary, .button.danger { color: #fff; background: var(--plum); border-color: var(--plum); }
+.button[hidden] { display: none; }
+.segmented { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); }
+.segmented button { font: 500 12px/1 var(--sans); color: var(--text-soft); background: none; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+.segmented button[aria-pressed="true"] { color: var(--bg); background: var(--text); }
+label.row { cursor: pointer; }
+.row input { flex: none; width: 16px; height: 16px; accent-color: var(--plum); cursor: pointer; }
+.row kbd { margin: 0; font-size: 12px; padding: 4px 8px; }
+.textlink { display: block; margin: 16px auto 0; font: 500 12px/1.4 var(--sans); color: var(--link); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.settings button:focus-visible, .settings input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.shortcuts .row { padding-block: 8px; }
+.shortcuts dd { flex: none; }
+.shortcuts kbd { margin-right: 0; margin-left: 3px; }
+/* The gear is drawn on a larger grid, so it needs a heavier line to match. */
+#open-settings svg { width: 18px; height: 18px; stroke-width: 2; }

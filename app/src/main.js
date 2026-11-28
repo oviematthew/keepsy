@@ -28,6 +28,8 @@ let lastText = "";
 let paused = false;
 let activeHotkey = null;
 let update = null;
+let lastCheck = null; // { at, failed }
+let checking = null;
 let quitting = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -160,17 +162,50 @@ function hotkeyLabel() {
 }
 
 // A failed check (offline, rate limit) keeps the last result and tries again later.
-async function checkForUpdate() {
-  try {
-    update = await findUpdate({
-      current: app.getVersion(),
-      platform: process.platform,
-      fetch: (url, options) => net.fetch(url, options),
-    });
-    refreshTray();
-  } catch (err) {
-    console.error("Update check failed:", err);
-  }
+// Calls made while a check is running share its result.
+function checkForUpdate() {
+  checking ||= (async () => {
+    try {
+      update = await findUpdate({
+        current: app.getVersion(),
+        platform: process.platform,
+        fetch: (url, options) => net.fetch(url, options),
+      });
+      lastCheck = { at: Date.now(), failed: false };
+      refreshTray();
+    } catch (err) {
+      console.error("Update check failed:", err);
+      lastCheck = { at: Date.now(), failed: true };
+    } finally {
+      checking = null;
+    }
+    return getSettings();
+  })();
+  return checking;
+}
+
+function downloadUpdate() {
+  if (update) shell.openExternal(update.url);
+}
+
+// Everything the settings view shows.
+function getSettings() {
+  return {
+    version: app.getVersion(),
+    latest: update ? update.version : null,
+    lastCheck,
+    theme: nativeTheme.themeSource,
+    openAtLogin: app.getLoginItemSettings().openAtLogin,
+    paused,
+    hotkey: hotkeyLabel(),
+  };
+}
+
+function setSetting(key, value) {
+  if (key === "theme" && THEMES.some(([theme]) => theme === value)) return setTheme(value);
+  if (key === "openAtLogin") app.setLoginItemSettings({ openAtLogin: value === true });
+  if (key === "paused") paused = value === true;
+  refreshTray();
 }
 
 function showClipsFile() {
@@ -182,25 +217,26 @@ function buildTrayMenu() {
   const login = app.getLoginItemSettings().openAtLogin;
   const updateItems = update
     ? [
-        { label: `Download update (${update.version})`, click: () => shell.openExternal(update.url) },
+        { label: `Download update (${update.version})`, click: downloadUpdate },
         { type: "separator" },
       ]
     : [];
   return Menu.buildFromTemplate([
     ...updateItems,
     { label: `Open Keepsy    ${hotkeyLabel()}`, click: showWindow },
+    { label: "Settings…", click: () => { showWindow(); win.webContents.send("settings:open"); } },
     { type: "separator" },
     {
       label: "Pause saving",
       type: "checkbox",
       checked: paused,
-      click: (item) => { paused = item.checked; refreshTray(); },
+      click: (item) => setSetting("paused", item.checked),
     },
     {
       label: "Open at login",
       type: "checkbox",
       checked: login,
-      click: (item) => { app.setLoginItemSettings({ openAtLogin: item.checked }); },
+      click: (item) => setSetting("openAtLogin", item.checked),
     },
     {
       label: "Appearance",
@@ -222,6 +258,8 @@ function buildTrayMenu() {
 function refreshTray() {
   tray.setContextMenu(buildTrayMenu());
   tray.setToolTip(paused ? "Keepsy (paused)" : "Keepsy");
+  // Keeps an open settings view in step with changes made from the menu.
+  if (win) win.webContents.send("settings:changed", getSettings());
 }
 
 function createTray() {
@@ -251,6 +289,11 @@ ipcMain.handle("clips:delete", (_e, id) => { store.remove(id); broadcast(); });
 ipcMain.handle("app:hide", () => hideWindow());
 ipcMain.handle("app:toggle-theme", () => setTheme(nativeTheme.shouldUseDarkColors ? "light" : "dark"));
 ipcMain.handle("app:show-file", () => showClipsFile());
+ipcMain.handle("settings:get", () => getSettings());
+ipcMain.handle("settings:set", (_e, key, value) => { setSetting(key, value); return getSettings(); });
+ipcMain.handle("update:check", () => checkForUpdate());
+ipcMain.handle("update:download", () => downloadUpdate());
+ipcMain.handle("clips:clear", () => { store.clearUnpinned(); broadcast(); });
 ipcMain.handle("app:open-link", (_e, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
 });

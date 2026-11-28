@@ -10,6 +10,13 @@ contextBridge.exposeInMainWorld("keepsy", {
   showFile: () => ipcRenderer.invoke("app:show-file"),
   openLink: (url) => ipcRenderer.invoke("app:open-link", url),
   meta: () => ipcRenderer.invoke("app:meta"),
+  settings: () => ipcRenderer.invoke("settings:get"),
+  setSetting: (key, value) => ipcRenderer.invoke("settings:set", key, value),
+  checkUpdate: () => ipcRenderer.invoke("update:check"),
+  downloadUpdate: () => ipcRenderer.invoke("update:download"),
+  clearHistory: () => ipcRenderer.invoke("clips:clear"),
+  onSettings: (fn) => ipcRenderer.on("settings:changed", (_e, s) => fn(s)),
+  onOpenSettings: (fn) => ipcRenderer.on("settings:open", () => fn()),
   onUpdate: (fn) => ipcRenderer.on("clips:updated", (_e, clips) => fn(clips)),
   onShown: (fn) => ipcRenderer.on("window:shown", () => fn()),
 });
