@@ -88,7 +88,8 @@ export default function Home() {
             <h2 id="local-h">Your clips stay on your computer.</h2>
             <p>
               No account, no cloud, no tracking. Your history lives in one plain JSON file you
-              can open, back up or delete. Open it from the menu: Show clips.json.
+              can open, back up or delete. Open it from the menu: Show clips.json. Keepsy only
+              goes online to ask GitHub if there&rsquo;s a newer version. Your clips are never sent.
             </p>
             <p className="paths">
               <span>Mac</span><code>~/Library/Application Support/Keepsy/clips.json</code>

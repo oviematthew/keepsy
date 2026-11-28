@@ -1,14 +1,16 @@
 const {
   app, BrowserWindow, Tray, Menu, clipboard, globalShortcut,
-  ipcMain, screen, shell, nativeImage, nativeTheme,
+  ipcMain, screen, shell, nativeImage, nativeTheme, net,
 } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { Store } = require("./store");
+const { findUpdate } = require("./update");
 
 const isMac = process.platform === "darwin";
 const HOTKEYS = ["CommandOrControl+Shift+V", "Alt+Shift+V"];
 const POLL_MS = 500;
+const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const THEMES = [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]];
 // Windows has no transparency here, so the window needs a matching solid colour.
 const windowColor = () => (nativeTheme.shouldUseDarkColors ? "#1B2A2F" : "#F4F8F6");
@@ -19,6 +21,7 @@ let store = null;
 let lastText = "";
 let paused = false;
 let activeHotkey = null;
+let update = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => showWindow());
@@ -140,9 +143,30 @@ function hotkeyLabel() {
     .join(isMac ? "" : "+");
 }
 
+// A failed check (offline, rate limit) keeps the last result and tries again later.
+async function checkForUpdate() {
+  try {
+    update = await findUpdate({
+      current: app.getVersion(),
+      platform: process.platform,
+      fetch: (url, options) => net.fetch(url, options),
+    });
+    refreshTray();
+  } catch (err) {
+    console.error("Update check failed:", err);
+  }
+}
+
 function buildTrayMenu() {
   const login = app.getLoginItemSettings().openAtLogin;
+  const updateItems = update
+    ? [
+        { label: `Download update (${update.version})`, click: () => shell.openExternal(update.url) },
+        { type: "separator" },
+      ]
+    : [];
   return Menu.buildFromTemplate([
+    ...updateItems,
     { label: `Open Keepsy    ${hotkeyLabel()}`, click: showWindow },
     { type: "separator" },
     {
@@ -226,6 +250,8 @@ app.whenReady().then(async () => {
   registerHotkey();
   refreshTray();
   pollClipboard();
+  checkForUpdate();
+  setInterval(checkForUpdate, UPDATE_CHECK_MS);
 
   // First launch: show the window so people know it's running.
   if (store.clips.length === 0) {

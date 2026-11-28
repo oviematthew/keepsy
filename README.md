@@ -93,6 +93,12 @@ Workflow permissions** and choose **Read and write permissions**.
 
 The landing page download buttons pick up the new release automatically.
 
+Installed copies don't update themselves. Keepsy checks the latest GitHub
+Release at launch and every 6 hours. When there's a newer one, its menu shows
+**Download update**. The tag must match the version in `app/package.json`, or
+the notice stays after installing. If you fork the repo, change the address in
+`app/src/update.js`.
+
 ## Building on your own machine (optional)
 
 ```bash
