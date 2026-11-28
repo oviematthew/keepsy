@@ -179,6 +179,10 @@ kbd {
 .install li { counter-increment: s; position: relative; padding-left: 34px; color: var(--ink-soft); }
 .install li::before { content: counter(s); position: absolute; left: 0; top: 0; font: 700 15px/1.6 var(--display); color: var(--plum); }
 .install li b { color: var(--ink); font-weight: 600; }
+.notice { margin-top: 28px; padding-top: 24px; border-top: 1px solid #c3d4cc; display: grid; gap: 14px; font-size: 15px; color: var(--ink-soft); }
+.notice-msg { padding: 14px 16px; border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 600; }
+.notice b { color: var(--ink); font-weight: 600; }
+.notice code { display: block; padding: 12px 14px; border-radius: 10px; background: var(--ink); color: var(--glass); font: 13px/1.6 var(--mono); font-variant-ligatures: none; word-break: break-word; user-select: all; }
 
 /* final */
 .final {

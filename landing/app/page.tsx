@@ -122,9 +122,31 @@ export default function Home() {
               <h3>Mac</h3>
               <ol>
                 <li>Open <b>Keepsy-mac.dmg</b> and drag Keepsy into Applications.</li>
-                <li>In Applications, right-click Keepsy and choose <b>Open</b>, then <b>Open</b> again.</li>
+                <li>Open Keepsy from Applications. The first time, macOS blocks it.</li>
+                <li>Allow it using the steps below.</li>
                 <li>Look for the Keepsy icon in your menu bar. Press ⌘⇧V to open it.</li>
               </ol>
+              <div className="notice">
+                <p className="notice-msg">
+                  &ldquo;Apple could not verify &ldquo;Keepsy&rdquo; is free of malware that may
+                  harm your Mac or compromise your privacy.&rdquo;
+                </p>
+                <p>
+                  You see this because Keepsy isn&rsquo;t signed by Apple yet. To open it:
+                </p>
+                <ol>
+                  <li>Click <b>Done</b>. Don&rsquo;t choose Move to Trash.</li>
+                  <li>Open <b>System Settings → Privacy &amp; Security</b> and scroll down to <b>Security</b>.</li>
+                  <li>Next to the message about Keepsy, click <b>Open Anyway</b>.</li>
+                  <li>Click <b>Open Anyway</b> again and enter your password or use Touch ID.</li>
+                </ol>
+                <p>
+                  On macOS 14 or earlier, Control-click Keepsy in Applications, choose{" "}
+                  <b>Open</b>, then <b>Open</b> again.
+                </p>
+                <p>No Open Anyway button? Run this in Terminal, then open Keepsy:</p>
+                <code>xattr -dr com.apple.quarantine /Applications/Keepsy.app</code>
+              </div>
             </div>
             <div>
               <h3>Windows</h3>
