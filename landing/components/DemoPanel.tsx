@@ -21,13 +21,15 @@ type Props = {
   pinned: number;
   paused: boolean;
   onPause: (paused: boolean) => void;
+  confirmDelete: boolean;
+  onConfirmDelete: (on: boolean) => void;
   onClear: () => void;
   onFile: () => void;
   onClose: () => void;
 };
 
 // The demo's versions of the app's Settings view and its "show clips.json" button.
-export default function DemoPanel({ panel, json, count, pinned, paused, onPause, onClear, onFile, onClose }: Props) {
+export default function DemoPanel({ panel, json, count, pinned, paused, onPause, confirmDelete, onConfirmDelete, onClear, onFile, onClose }: Props) {
   const [theme, setTheme] = useState<Theme>("system");
   const [checked, setChecked] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -100,6 +102,10 @@ export default function DemoPanel({ panel, json, count, pinned, paused, onPause,
             <label className="demo-row">
               <span>Pause saving<span className="demo-hint">New copies aren&rsquo;t saved while this is on.</span></span>
               <input type="checkbox" checked={paused} onChange={(e) => onPause(e.target.checked)} />
+            </label>
+            <label className="demo-row">
+              <span>Confirm before deleting<span className="demo-hint">Asks first when you delete a clip.</span></span>
+              <input type="checkbox" checked={confirmDelete} onChange={(e) => onConfirmDelete(e.target.checked)} />
             </label>
           </div>
 

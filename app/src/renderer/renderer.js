@@ -122,10 +122,43 @@ $list.addEventListener("click", (e) => {
   const li = e.target.closest(".clip");
   if (!li) return;
   const c = view[+li.dataset.i];
-  if (e.target.closest(".delete")) { api.remove(c.id); $q.focus(); return; }
+  if (e.target.closest(".delete")) { requestDelete(c); return; }
   if (c.type === "link" && (e.metaKey || e.ctrlKey)) api.openLink(c.text.trim());
   else api.copy(c.id);
 });
+
+// ---------- delete confirmation ----------
+let confirmDelete = true;
+let pending = null; // id of the clip waiting to be deleted
+
+function requestDelete(c) {
+  if (!confirmDelete) {
+    api.remove(c.id);
+    $q.focus();
+    return;
+  }
+  pending = c.id;
+  $("confirm-title").textContent = c.pinned ? "Delete this pinned clip?" : "Delete this clip?";
+  $("confirm-text").textContent = c.text.trim().slice(0, 200);
+  $("confirm").hidden = false;
+  $("confirm-cancel").focus(); // the safe choice is selected first
+}
+
+function closeConfirm() {
+  if ($("confirm").hidden) return;
+  pending = null;
+  $("confirm").hidden = true;
+  $q.focus();
+}
+
+function acceptConfirm() {
+  if (pending) api.remove(pending);
+  closeConfirm();
+}
+
+$("confirm-cancel").addEventListener("click", closeConfirm);
+$("confirm-ok").addEventListener("click", acceptConfirm);
+$("confirm").addEventListener("click", (e) => { if (e.target === $("confirm")) closeConfirm(); });
 
 // ---------- settings ----------
 let clearTimer = null;
@@ -144,6 +177,8 @@ function showSettings(s) {
   [...$("themes").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeChoice === s.theme));
   $("login").checked = s.openAtLogin;
   $("paused").checked = s.paused;
+  confirmDelete = s.confirmDelete;
+  $("confirm-delete").checked = s.confirmDelete;
   $("hotkey").textContent = s.hotkey;
 }
 
@@ -155,6 +190,7 @@ function resetClear() {
 }
 
 async function openSettings() {
+  closeConfirm();
   showSettings(await api.settings());
   $panel.classList.add("in-settings");
   $settings.hidden = false;
@@ -186,6 +222,7 @@ $("themes").addEventListener("click", async (e) => {
 });
 $("login").addEventListener("change", async (e) => showSettings(await api.setSetting("openAtLogin", e.target.checked)));
 $("paused").addEventListener("change", async (e) => showSettings(await api.setSetting("paused", e.target.checked)));
+$("confirm-delete").addEventListener("change", async (e) => showSettings(await api.setSetting("confirmDelete", e.target.checked)));
 $("settings-file").addEventListener("click", () => api.showFile());
 // Clearing takes a second click, because it can't be undone.
 $("clear").addEventListener("click", () => {
@@ -204,6 +241,16 @@ api.onOpenSettings(openSettings);
 
 document.addEventListener("keydown", (e) => {
   const mod = isMac ? e.metaKey : e.ctrlKey;
+  // While asking about a delete, keys only answer the question.
+  if (!$("confirm").hidden) {
+    if (e.key === "Escape") { e.preventDefault(); closeConfirm(); }
+    else if (mod && e.key === "Backspace") { e.preventDefault(); acceptConfirm(); }
+    else if (e.key === "Tab") {
+      e.preventDefault();
+      $(document.activeElement === $("confirm-cancel") ? "confirm-ok" : "confirm-cancel").focus();
+    } else if (e.key !== "Enter" && e.key !== " ") e.preventDefault();
+    return;
+  }
   if (mod && e.key === ",") { e.preventDefault(); openSettings(); return; }
   // In settings, keys keep their usual behaviour. Escape goes back.
   if (!$settings.hidden) {
@@ -216,7 +263,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Enter" && c) { e.preventDefault(); api.copy(c.id); }
   else if (e.key === "Escape") { if ($q.value) { $q.value = ""; apply(); } else api.hide(); }
   else if (mod && e.key.toLowerCase() === "p" && c) { e.preventDefault(); api.pin(c.id); }
-  else if (mod && e.key === "Backspace" && c) { e.preventDefault(); api.remove(c.id); }
+  else if (mod && e.key === "Backspace" && c) { e.preventDefault(); requestDelete(c); }
   else if (e.key === "Tab") {
     e.preventDefault();
     const btns = [...$filters.children];
@@ -226,7 +273,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 api.onUpdate((next) => { clips = next; apply(); });
-api.onShown(() => { closeSettings(); selected = 0; $q.select(); apply(); });
+api.onShown(() => { closeConfirm(); closeSettings(); selected = 0; $q.select(); apply(); });
 
 (async () => {
   const meta = await api.meta();
@@ -236,6 +283,7 @@ api.onShown(() => { closeSettings(); selected = 0; $q.select(); apply(); });
     document.querySelectorAll("[data-win]").forEach((el) => (el.textContent = el.dataset.win));
   }
   clips = await api.list();
+  showSettings(await api.settings());
   apply();
   $q.focus();
 })();

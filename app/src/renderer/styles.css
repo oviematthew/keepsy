@@ -190,3 +190,12 @@ label.row { cursor: pointer; }
 .shortcuts kbd { margin-right: 0; margin-left: 3px; }
 /* The gear is drawn on a larger grid, so it needs a heavier line to match. */
 #open-settings svg { width: 18px; height: 18px; stroke-width: 2; }
+
+/* "Delete this clip?" sits over the window, below the title bar. */
+.confirm { position: absolute; inset: 36px 0 0; display: grid; place-items: end center; padding: 14px; background: rgba(0, 0, 0, .4); }
+.confirm[hidden] { display: none; }
+.confirm-box { width: 100%; max-width: 440px; display: grid; gap: 8px; padding: 16px; border-radius: 12px; background: var(--bg); border: 1px solid var(--edge); box-shadow: 0 12px 30px rgba(0, 0, 0, .3); }
+.confirm h2 { font-size: 15px; }
+.confirm-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 10px; border-radius: 7px; background: var(--bg-2); font: 12px/1.5 var(--mono); }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.confirm button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

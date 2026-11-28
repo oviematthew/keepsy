@@ -26,6 +26,7 @@ let tray = null;
 let store = null;
 let lastText = "";
 let paused = false;
+let confirmDelete = true;
 let activeHotkey = null;
 let update = null;
 let lastCheck = null; // { at, failed }
@@ -40,23 +41,34 @@ app.on("activate", () => showWindow());
 
 const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 
-function loadTheme() {
+function loadSettings() {
   try {
-    const { theme } = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
-    if (THEMES.some(([value]) => value === theme)) return theme;
-  } catch {}
-  return "system";
+    return JSON.parse(fs.readFileSync(settingsFile(), "utf8")) || {};
+  } catch {
+    return {};
+  }
+}
+
+// Merges the changes into what's already saved.
+function saveSettings(changes) {
+  try {
+    const next = { ...loadSettings(), ...changes };
+    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify(next));
+  } catch (err) {
+    console.error("Could not save settings:", err);
+  }
+}
+
+function loadTheme() {
+  const { theme } = loadSettings();
+  return THEMES.some(([value]) => value === theme) ? theme : "system";
 }
 
 // Setting themeSource updates prefers-color-scheme in the window's CSS.
 function setTheme(theme) {
   nativeTheme.themeSource = theme;
-  try {
-    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify({ theme }));
-  } catch (err) {
-    console.error("Could not save theme:", err);
-  }
+  saveSettings({ theme });
   refreshTray();
 }
 
@@ -197,6 +209,7 @@ function getSettings() {
     theme: nativeTheme.themeSource,
     openAtLogin: app.getLoginItemSettings().openAtLogin,
     paused,
+    confirmDelete,
     hotkey: hotkeyLabel(),
   };
 }
@@ -205,6 +218,10 @@ function setSetting(key, value) {
   if (key === "theme" && THEMES.some(([theme]) => theme === value)) return setTheme(value);
   if (key === "openAtLogin") app.setLoginItemSettings({ openAtLogin: value === true });
   if (key === "paused") paused = value === true;
+  if (key === "confirmDelete") {
+    confirmDelete = value === true;
+    saveSettings({ confirmDelete });
+  }
   refreshTray();
 }
 
@@ -314,6 +331,7 @@ app.whenReady().then(async () => {
   store = new Store(app.getPath("userData"));
   lastText = (await clipboard.readText()) || "";
   nativeTheme.themeSource = loadTheme();
+  confirmDelete = loadSettings().confirmDelete !== false; // on unless turned off
   createWindow();
   nativeTheme.on("updated", () => {
     win.setBackgroundColor(windowColor());

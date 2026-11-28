@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import DemoPanel, { type Panel } from "@/components/DemoPanel";
+import DemoConfirm from "@/components/DemoConfirm";
 
 type Kind = "text" | "link" | "color" | "code" | "json" | "email";
 type Clip = { id: number; text: string; type: Kind; pinned?: boolean; at: number; fresh?: boolean };
@@ -74,6 +75,8 @@ export default function LiveDemo() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
+  const [confirmDelete, setConfirmDelete] = useState(true);
+  const [pending, setPending] = useState<Clip | null>(null);
   pausedRef.current = paused;
 
   useEffect(() => {
@@ -116,6 +119,7 @@ export default function LiveDemo() {
   function onKey(e: React.KeyboardEvent) {
     const mod = e.metaKey || e.ctrlKey;
     const clip = view[selected];
+    if (pending) return; // the question handles its own keys
     if (mod && e.key === ",") { e.preventDefault(); setPanel("settings"); }
     else if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
@@ -126,11 +130,26 @@ export default function LiveDemo() {
       setClips((prev) => prev.map((c) => (c.id === clip.id ? { ...c, pinned: !c.pinned } : c)));
     } else if (mod && e.key === "Backspace" && clip) {
       e.preventDefault();
-      remove(clip.id);
+      requestDelete(clip);
     }
   }
 
   const remove = (id: number) => setClips((prev) => prev.filter((c) => c.id !== id));
+
+  function requestDelete(clip: Clip) {
+    if (confirmDelete) setPending(clip);
+    else remove(clip.id);
+  }
+
+  function focusSearch() {
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+
+  function answer(yes: boolean) {
+    if (yes && pending) remove(pending.id);
+    setPending(null);
+    focusSearch();
+  }
 
   function closePanel() {
     setPanel(null);
@@ -215,7 +234,7 @@ export default function LiveDemo() {
                     tabIndex={-1}
                     aria-label="Delete clip"
                     title="Delete"
-                    onClick={(e) => { e.stopPropagation(); remove(c.id); }}
+                    onClick={(e) => { e.stopPropagation(); requestDelete(c); }}
                   >
                     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4M6.5 6.5v4.5M9.5 6.5v4.5" /></svg>
                   </button>
@@ -238,11 +257,14 @@ export default function LiveDemo() {
               pinned={clips.filter((c) => c.pinned).length}
               paused={paused}
               onPause={setPaused}
+              confirmDelete={confirmDelete}
+              onConfirmDelete={setConfirmDelete}
               onClear={() => setClips((prev) => prev.filter((c) => c.pinned))}
               onFile={() => setPanel("file")}
               onClose={closePanel}
             />
           )}
+          {pending && <DemoConfirm text={pending.text} pinned={!!pending.pinned} onAnswer={answer} />}
         </div>
       </div>
       <figcaption>Try it. Select any text on this page and copy it.</figcaption>

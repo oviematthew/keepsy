@@ -75,6 +75,7 @@
         </div>
         <label class="row"><span>Open at login</span><input type="checkbox" id="login" /></label>
         <label class="row"><span>Pause saving<span class="hint">New copies aren't saved while this is on.</span></span><input type="checkbox" id="paused" /></label>
+        <label class="row"><span>Confirm before deleting<span class="hint">Asks first when you delete a clip.</span></span><input type="checkbox" id="confirm-delete" checked /></label>
       </div>
 
       <h2>Opening Keepsy</h2>
@@ -118,6 +119,18 @@
       <span><kbd data-mod>⌘</kbd><kbd>⌫</kbd> Delete</span>
       <span class="push"><kbd>esc</kbd> Close</span>
     </footer>
+
+    <div id="confirm" class="confirm" hidden>
+      <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h2 id="confirm-title">Delete this clip?</h2>
+        <p id="confirm-text" class="confirm-text"></p>
+        <p class="hint">This can't be undone. You can turn this question off in Settings.</p>
+        <div class="confirm-actions">
+          <button id="confirm-cancel" class="button" type="button">Cancel</button>
+          <button id="confirm-ok" class="button primary" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
   </main>
   <script src="renderer.js"></script>
 </body>
