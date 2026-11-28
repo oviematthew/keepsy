@@ -18,6 +18,7 @@ const ICONS = {
   code: '<svg viewBox="0 0 16 16"><path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>',
   json: "{ }",
 };
+const TRASH = '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4M6.5 6.5v4.5M9.5 6.5v4.5"/></svg>';
 
 function ago(ts) {
   const s = Math.max(1, Math.round((Date.now() - ts) / 1000));
@@ -66,6 +67,7 @@ function render() {
         ${glyph}
         <div class="body"><div class="text">${esc(c.text.trim().slice(0, 400))}</div></div>
         <span class="when">${c.pinned ? '<span class="pin-dot" title="Pinned"></span>' : ""}${ago(c.lastUsedAt)}</span>
+        <button class="delete" type="button" tabindex="-1" aria-label="Delete clip" title="Delete from clips.json">${TRASH}</button>
       </li>`;
     })
     .join("");
@@ -97,6 +99,11 @@ $filters.addEventListener("click", (e) => {
   $q.focus();
 });
 
+document.getElementById("file").addEventListener("click", () => {
+  api.showFile();
+  $q.focus();
+});
+
 document.getElementById("theme").addEventListener("click", () => {
   api.toggleTheme();
   $q.focus();
@@ -110,6 +117,7 @@ $list.addEventListener("click", (e) => {
   const li = e.target.closest(".clip");
   if (!li) return;
   const c = view[+li.dataset.i];
+  if (e.target.closest(".delete")) { api.remove(c.id); $q.focus(); return; }
   if (c.type === "link" && (e.metaKey || e.ctrlKey)) api.openLink(c.text.trim());
   else api.copy(c.id);
 });

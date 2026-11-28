@@ -119,9 +119,11 @@ export default function LiveDemo() {
       setClips((prev) => prev.map((c) => (c.id === clip.id ? { ...c, pinned: !c.pinned } : c)));
     } else if (mod && e.key === "Backspace" && clip) {
       e.preventDefault();
-      setClips((prev) => prev.filter((c) => c.id !== clip.id));
+      remove(clip.id);
     }
   }
+
+  const remove = (id: number) => setClips((prev) => prev.filter((c) => c.id !== id));
 
   async function copy(c: Clip) {
     ownWrite.current = c.text;
@@ -177,6 +179,16 @@ export default function LiveDemo() {
               <span className="demo-when">
                 {copied === c.id ? "Copied" : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
               </span>
+              <button
+                type="button"
+                className="demo-delete"
+                tabIndex={-1}
+                aria-label="Delete clip"
+                title="Delete"
+                onClick={(e) => { e.stopPropagation(); remove(c.id); }}
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4M6.5 6.5v4.5M9.5 6.5v4.5" /></svg>
+              </button>
             </li>
           ))}
           {view.length === 0 && <li className="demo-none">No matching clips</li>}

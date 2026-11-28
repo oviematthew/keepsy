@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("keepsy", {
   remove: (id) => ipcRenderer.invoke("clips:delete", id),
   hide: () => ipcRenderer.invoke("app:hide"),
   toggleTheme: () => ipcRenderer.invoke("app:toggle-theme"),
+  showFile: () => ipcRenderer.invoke("app:show-file"),
   openLink: (url) => ipcRenderer.invoke("app:open-link", url),
   meta: () => ipcRenderer.invoke("app:meta"),
   onUpdate: (fn) => ipcRenderer.on("clips:updated", (_e, clips) => fn(clips)),

@@ -173,6 +173,11 @@ async function checkForUpdate() {
   }
 }
 
+function showClipsFile() {
+  store.flush(); // writes the file first, so it exists and is current
+  shell.showItemInFolder(store.file);
+}
+
 function buildTrayMenu() {
   const login = app.getLoginItemSettings().openAtLogin;
   const updateItems = update
@@ -206,7 +211,7 @@ function buildTrayMenu() {
         click: () => setTheme(value),
       })),
     },
-    { label: "Show clips.json", click: () => { store.flush(); shell.showItemInFolder(store.file); } },
+    { label: "Show clips.json", click: showClipsFile },
     { type: "separator" },
     { label: "Clear history (keeps pinned)", click: () => { store.clearUnpinned(); broadcast(); } },
     { type: "separator" },
@@ -245,6 +250,7 @@ ipcMain.handle("clips:pin", (_e, id) => { store.togglePin(id); broadcast(); });
 ipcMain.handle("clips:delete", (_e, id) => { store.remove(id); broadcast(); });
 ipcMain.handle("app:hide", () => hideWindow());
 ipcMain.handle("app:toggle-theme", () => setTheme(nativeTheme.shouldUseDarkColors ? "light" : "dark"));
+ipcMain.handle("app:show-file", () => showClipsFile());
 ipcMain.handle("app:open-link", (_e, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
 });

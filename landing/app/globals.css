@@ -146,7 +146,7 @@ kbd {
 .demo-filters button[aria-pressed="true"] { color: var(--d-bg); background: var(--d-text); }
 .demo-list { list-style: none; margin: 0; padding: 8px; height: 340px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--d-edge) transparent; }
 .demo-clip {
-  display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: start;
+  display: grid; grid-template-columns: 30px 1fr auto 24px; gap: 12px; align-items: start;
   padding: 10px 12px; border-radius: 10px; cursor: pointer;
 }
 .demo-clip[aria-selected="true"] { background: var(--plum); }
@@ -159,6 +159,9 @@ kbd {
 .jg-swatch { border: 1px solid var(--d-edge); }
 .demo-when { font-size: 12px; color: var(--d-soft); padding-top: 5px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .demo-clip[aria-selected="true"] .demo-when { color: #f1d9e6; }
+.demo-delete { width: 24px; height: 24px; margin-top: 2px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: #f1d9e6; cursor: pointer; visibility: hidden; }
+.demo-clip[aria-selected="true"] .demo-delete { visibility: visible; }
+.demo-delete:hover { background: rgba(0,0,0,.25); color: #fff; }
 .pin { width: 7px; height: 7px; border-radius: 50%; background: var(--brass); display: inline-block; }
 .demo-none { padding: 40px; text-align: center; color: var(--d-soft); }
 .demo-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 12px 18px; border-top: 1px solid var(--d-line); font-size: 12px; color: var(--d-soft); }
@@ -205,8 +208,15 @@ kbd {
 /* local */
 .local { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center; padding: 112px 0; }
 .local-copy > p { color: var(--text-soft); margin-top: 20px; max-width: 30em; }
-.paths { display: grid; grid-template-columns: 84px 1fr; gap: 6px 0; font: 13px/1.6 var(--mono); color: var(--text) !important; word-break: break-all; }
-.paths span { font-family: var(--sans); font-weight: 600; font-size: 14px; word-break: normal; }
+.local > * { min-width: 0; }
+.findfile { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; font-size: 15px; color: var(--text-soft); }
+.findfile h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; }
+.findfile b { color: var(--text); font-weight: 600; }
+.copyfield p { margin-bottom: 8px; font-size: 14px; }
+.copyfield > div { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.copyfield code { flex: 1; min-width: 0; font: 13px/1.6 var(--mono); font-variant-ligatures: none; color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.copyfield button { flex: none; min-width: 84px; padding: 9px 12px; border: 0; border-radius: 8px; background: var(--plum); color: var(--white); font: 600 13px/1 var(--sans); cursor: pointer; }
+.copyfield button:hover { background: #8a3469; }
 .json {
   margin: 0; padding: 28px 30px; border-radius: 16px;
   background: var(--surface); color: var(--text);
