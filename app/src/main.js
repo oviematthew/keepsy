@@ -1,6 +1,6 @@
 const {
   app, BrowserWindow, Tray, Menu, clipboard, globalShortcut,
-  ipcMain, screen, shell, nativeImage, nativeTheme, net,
+  ipcMain, shell, nativeImage, nativeTheme, net,
 } = require("electron");
 const fs = require("fs");
 const path = require("path");
@@ -12,8 +12,14 @@ const HOTKEYS = ["CommandOrControl+Shift+V", "Alt+Shift+V"];
 const POLL_MS = 500;
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const THEMES = [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]];
-// Windows has no transparency here, so the window needs a matching solid colour.
+const TITLEBAR_HEIGHT = 36;
+// Match --bg and --text in the window's CSS.
 const windowColor = () => (nativeTheme.shouldUseDarkColors ? "#1B2A2F" : "#F4F8F6");
+const titleBarOverlay = () => ({
+  color: windowColor(),
+  symbolColor: nativeTheme.shouldUseDarkColors ? "#D6E8E0" : "#1B2A2F",
+  height: TITLEBAR_HEIGHT,
+});
 
 let win = null;
 let tray = null;
@@ -22,11 +28,12 @@ let lastText = "";
 let paused = false;
 let activeHotkey = null;
 let update = null;
+let quitting = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => showWindow());
 // macOS doesn't start a second instance when you open a running app from
-// Applications or Spotlight. It sends "activate" instead.
+// Applications, Spotlight or the Dock. It sends "activate" instead.
 app.on("activate", () => showWindow());
 
 const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
@@ -55,17 +62,15 @@ function createWindow() {
   win = new BrowserWindow({
     width: 440,
     height: 580,
+    minWidth: 360,
+    minHeight: 400,
     show: false,
-    frame: false,
-    resizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-    transparent: isMac,
-    backgroundColor: isMac ? "#00000000" : windowColor(),
-    vibrancy: isMac ? "under-window" : undefined,
-    visualEffectState: "active",
-    roundedCorners: true,
+    // Keeps the system's close, minimize and expand buttons, drawn over our header.
+    titleBarStyle: "hidden",
+    ...(isMac
+      ? { trafficLightPosition: { x: 14, y: 12 } }
+      : { titleBarOverlay: titleBarOverlay() }),
+    backgroundColor: windowColor(),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -74,28 +79,39 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
-  win.on("blur", () => {
-    if (!win.webContents.isDevToolsOpened()) win.hide();
+  // The close button hides the window so Keepsy keeps saving clips.
+  win.on("close", (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    hideWindow();
   });
 }
 
 function showWindow() {
   if (!win) return;
-  // Open on the display the cursor is on, a little above centre.
-  const point = screen.getCursorScreenPoint();
-  const { workArea } = screen.getDisplayNearestPoint(point);
-  const [w, h] = win.getSize();
-  win.setPosition(
-    Math.round(workArea.x + (workArea.width - w) / 2),
-    Math.round(workArea.y + workArea.height * 0.22)
-  );
+  if (isMac) app.show();
+  if (win.isMinimized()) win.restore();
   win.show();
+  if (isMac) app.focus({ steal: true });
   win.focus();
   win.webContents.send("window:shown");
 }
 
+function hideWindow() {
+  // Hiding a full-screen window on macOS leaves a blank screen, so leave first.
+  if (win.isFullScreen()) {
+    win.once("leave-full-screen", hideWindow);
+    win.setFullScreen(false);
+    return;
+  }
+  // Hiding the whole app on macOS returns you to the app you were using.
+  if (isMac) app.hide();
+  else win.hide();
+}
+
+// The shortcut brings the window forward, or hides it if you're already in it.
 function toggleWindow() {
-  if (win.isVisible()) win.hide();
+  if (win.isVisible() && win.isFocused()) hideWindow();
   else showWindow();
 }
 
@@ -222,12 +238,12 @@ ipcMain.handle("clips:copy", async (_e, id) => {
     await clipboard.writeText(c.text);
     broadcast();
   }
-  win.hide();
+  hideWindow();
   return true;
 });
 ipcMain.handle("clips:pin", (_e, id) => { store.togglePin(id); broadcast(); });
 ipcMain.handle("clips:delete", (_e, id) => { store.remove(id); broadcast(); });
-ipcMain.handle("app:hide", () => win.hide());
+ipcMain.handle("app:hide", () => hideWindow());
 ipcMain.handle("app:toggle-theme", () => setTheme(nativeTheme.shouldUseDarkColors ? "light" : "dark"));
 ipcMain.handle("app:open-link", (_e, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -240,12 +256,20 @@ ipcMain.handle("app:meta", () => ({
 }));
 
 app.whenReady().then(async () => {
-  if (isMac) app.dock.hide();
+  // Replaces Electron's default menu, which includes developer items.
+  if (isMac) {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" },
+    ]));
+  }
   store = new Store(app.getPath("userData"));
   lastText = (await clipboard.readText()) || "";
   nativeTheme.themeSource = loadTheme();
   createWindow();
-  if (!isMac) nativeTheme.on("updated", () => win.setBackgroundColor(windowColor()));
+  nativeTheme.on("updated", () => {
+    win.setBackgroundColor(windowColor());
+    if (!isMac) win.setTitleBarOverlay(titleBarOverlay());
+  });
   createTray();
   registerHotkey();
   refreshTray();
@@ -253,13 +277,14 @@ app.whenReady().then(async () => {
   checkForUpdate();
   setInterval(checkForUpdate, UPDATE_CHECK_MS);
 
-  // First launch: show the window so people know it's running.
-  if (store.clips.length === 0) {
+  // Show the window on launch, but stay out of the way when starting at login.
+  if (!app.getLoginItemSettings().wasOpenedAtLogin) {
     win.webContents.once("did-finish-load", () => showWindow());
   }
 });
 
 app.on("window-all-closed", (e) => e.preventDefault());
+app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   if (store) store.flush();

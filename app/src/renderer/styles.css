@@ -33,7 +33,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: transparent; }
+html, body { height: 100%; background: var(--bg); }
 body {
   font: 13px/1.45 var(--sans);
   color: var(--text);
@@ -45,10 +45,7 @@ body {
 .panel {
   height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  grid-template-rows: auto auto 1fr auto;
   overflow: hidden;
   position: relative;
 }
@@ -59,7 +56,14 @@ body {
   background: var(--brass);
 }
 
-.top { padding: 16px 14px 10px; border-bottom: 1px solid var(--line); }
+/* Drag this strip to move the window. The system buttons sit on top of it. */
+.titlebar {
+  height: 36px; display: grid; place-items: center;
+  color: var(--text-soft); font-size: 12px; font-weight: 600;
+  -webkit-app-region: drag;
+}
+
+.top { padding: 6px 14px 10px; border-bottom: 1px solid var(--line); }
 
 .search-row { display: flex; align-items: center; gap: 8px; padding: 0 0 12px 4px; }
 .search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
@@ -129,7 +133,7 @@ body {
 .when { color: var(--text-soft); font-size: 11px; padding-top: 2px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .pin-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brass); }
 
-.list, .empty { grid-row: 2; min-height: 0; }
+.list, .empty { grid-row: 3; min-height: 0; }
 .empty[hidden] { display: none; }
 .empty { display: grid; place-content: center; text-align: center; gap: 6px; padding: 40px; color: var(--text-soft); }
 .empty-title { color: var(--text); font-size: 15px; font-weight: 600; }

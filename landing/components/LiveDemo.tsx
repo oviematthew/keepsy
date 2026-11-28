@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type Kind = "text" | "link" | "color" | "code" | "json" | "email";
 type Clip = { id: number; text: string; type: Kind; pinned?: boolean; at: number; fresh?: boolean };
@@ -13,6 +14,16 @@ function detect(text: string): Kind {
   if (t.includes("\n") && /[;{}]\s*$|^\s*(const|let|function|import|export|return)\b/m.test(t)) return "code";
   return "text";
 }
+
+// The same filters as the app.
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "pinned", label: "Pinned" },
+  { id: "link", label: "Links" },
+  { id: "code", label: "Code" },
+  { id: "color", label: "Colors" },
+] as const;
+type Filter = (typeof FILTERS)[number]["id"];
 
 const now = Date.now();
 const SEED: Clip[] = [
@@ -53,20 +64,24 @@ export default function LiveDemo() {
   const [clips, setClips] = useState<Clip[]>(SEED);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
+  const [filter, setFilter] = useState<Filter>("all");
   const [copied, setCopied] = useState<number | null>(null);
   const idRef = useRef(100);
   const ownWrite = useRef("");
+  const listRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
     const onCopy = () => {
       const text = window.getSelection()?.toString() ?? "";
       if (!text.trim() || text === ownWrite.current) return;
       setClips((prev) => {
+        const pinned = prev.find((c) => c.text === text)?.pinned;
         const rest = prev.filter((c) => c.text !== text);
-        return [{ id: idRef.current++, text, type: detect(text), at: Date.now(), fresh: true }, ...rest].slice(0, 30);
+        return [{ id: idRef.current++, text, type: detect(text), pinned, at: Date.now(), fresh: true }, ...rest].slice(0, 30);
       });
       setSel(0);
       setQ("");
+      setFilter("all");
     };
     document.addEventListener("copy", onCopy);
     return () => document.removeEventListener("copy", onCopy);
@@ -75,8 +90,38 @@ export default function LiveDemo() {
   const view = useMemo(() => {
     const s = q.trim().toLowerCase();
     const list = [...clips].sort((a, b) => (a.pinned === b.pinned ? b.at - a.at : a.pinned ? -1 : 1));
-    return s ? list.filter((c) => c.text.toLowerCase().includes(s)) : list;
-  }, [clips, q]);
+    return list.filter((c) => {
+      if (filter === "pinned" && !c.pinned) return false;
+      if (filter !== "all" && filter !== "pinned" && c.type !== filter) return false;
+      return !s || c.text.toLowerCase().includes(s);
+    });
+  }, [clips, q, filter]);
+
+  // Deleting or unpinning can shorten the list below the selected row.
+  const selected = Math.min(sel, Math.max(0, view.length - 1));
+
+  function move(step: number) {
+    if (!view.length) return;
+    const next = (selected + step + view.length) % view.length;
+    setSel(next);
+    listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
+  }
+
+  function onKey(e: React.KeyboardEvent) {
+    const mod = e.metaKey || e.ctrlKey;
+    const clip = view[selected];
+    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter" && clip) copy(clip);
+    else if (e.key === "Escape") { setQ(""); setSel(0); }
+    else if (mod && e.key.toLowerCase() === "p" && clip) {
+      e.preventDefault();
+      setClips((prev) => prev.map((c) => (c.id === clip.id ? { ...c, pinned: !c.pinned } : c)));
+    } else if (mod && e.key === "Backspace" && clip) {
+      e.preventDefault();
+      setClips((prev) => prev.filter((c) => c.id !== clip.id));
+    }
+  }
 
   async function copy(c: Clip) {
     ownWrite.current = c.text;
@@ -88,6 +133,10 @@ export default function LiveDemo() {
   return (
     <figure className="livedemo">
       <div className="demo-window" role="application" aria-label="Keepsy demo">
+        <div className="demo-titlebar">
+          <span className="demo-lights" aria-hidden="true"><i /><i /><i /></span>
+          Keepsy
+        </div>
         <div className="demo-search">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
             <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -96,21 +145,30 @@ export default function LiveDemo() {
           <input
             value={q}
             onChange={(e) => { setQ(e.target.value); setSel(0); }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, view.length - 1)); }
-              if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
-              if (e.key === "Enter" && view[sel]) copy(view[sel]);
-            }}
+            onKeyDown={onKey}
             placeholder="Search your clips"
             aria-label="Search clips"
           />
+          <ThemeToggle />
         </div>
-        <ol className="demo-list">
+        <div className="demo-filters" role="group" aria-label="Filter clips">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => { setFilter(f.id); setSel(0); }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <ol className="demo-list" ref={listRef}>
           {view.map((c, i) => (
             <li
               key={c.id}
               className={`demo-clip is-${c.type}${c.fresh ? " fresh" : ""}`}
-              aria-selected={i === sel}
+              aria-selected={i === selected}
               onMouseEnter={() => setSel(i)}
               onClick={() => copy(c)}
             >
@@ -126,7 +184,8 @@ export default function LiveDemo() {
         <div className="demo-keys">
           <span><kbd>↵</kbd> Copy</span>
           <span><kbd>⌘</kbd><kbd>P</kbd> Pin</span>
-          <span className="push"><kbd>esc</kbd> Close</span>
+          <span><kbd>⌘</kbd><kbd>⌫</kbd> Delete</span>
+          <span className="push"><kbd>esc</kbd> Clear</span>
         </div>
       </div>
       <figcaption>Try it. Select any text on this page and copy it.</figcaption>
