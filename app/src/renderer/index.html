@@ -57,9 +57,13 @@
           <div><p>Current version</p><p class="hint" id="version"></p></div>
           <button id="check" class="button" type="button">Check for updates</button>
         </div>
-        <div class="row">
+        <div class="row update">
           <p class="hint" id="update-status" role="status"></p>
-          <button id="download" class="button primary" type="button" hidden>Download</button>
+          <div class="actions">
+            <button id="download" class="button" type="button" hidden>Download instead</button>
+            <button id="install" class="button primary" type="button" hidden></button>
+          </div>
+          <progress id="progress" max="100" value="0" aria-label="Update progress" hidden></progress>
         </div>
       </div>
 

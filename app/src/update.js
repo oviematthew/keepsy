@@ -1,5 +1,5 @@
 // Asks GitHub whether a newer Keepsy release exists. The request carries no
-// clips or personal data. You still download and install the update yourself.
+// clips or personal data.
 const LATEST = "https://api.github.com/repos/oviematthew/keepsy/releases/latest";
 
 // Compares versions such as "v1.0.10" and "1.0.9" number by number.
@@ -13,7 +13,8 @@ function isNewer(latest, current) {
   return false;
 }
 
-// Returns { version, url } when there's an installer to download, otherwise null.
+// Returns { version, url, size, sha256 } when there's an installer to download,
+// otherwise null.
 async function findUpdate({ current, platform, fetch }) {
   const res = await fetch(LATEST, { headers: { Accept: "application/vnd.github+json" } });
   if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
@@ -23,7 +24,13 @@ async function findUpdate({ current, platform, fetch }) {
   const file = platform === "darwin" ? "Keepsy-mac.dmg" : "Keepsy-Setup.exe";
   const asset = (release.assets || []).find((a) => a.name === file);
   if (!asset) return null;
-  return { version: release.tag_name.replace(/^v/, ""), url: asset.browser_download_url };
+  return {
+    version: release.tag_name.replace(/^v/, ""),
+    url: asset.browser_download_url,
+    size: asset.size,
+    // GitHub lists each file's checksum as "sha256:<hex>".
+    sha256: /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || "")?.[1].toLowerCase() || null,
+  };
 }
 
 module.exports = { findUpdate, isNewer };

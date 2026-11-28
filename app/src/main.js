@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const { Store } = require("./store");
 const { findUpdate } = require("./update");
+const installer = require("./install");
 
 const isMac = process.platform === "darwin";
 const HOTKEYS = ["CommandOrControl+Shift+V", "Alt+Shift+V"];
@@ -31,6 +32,7 @@ let activeHotkey = null;
 let update = null;
 let lastCheck = null; // { at, failed }
 let checking = null;
+let install = { phase: "idle", progress: 0 }; // idle, downloading, installing or failed
 let quitting = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -196,8 +198,58 @@ function checkForUpdate() {
   return checking;
 }
 
+// Opens the installer in your browser, for when Keepsy can't install it.
 function downloadUpdate() {
   if (update) shell.openExternal(update.url);
+}
+
+const canSelfUpdate = () => installer.canInstall({
+  platform: process.platform,
+  isPackaged: app.isPackaged,
+  execPath: process.execPath,
+});
+
+const updating = () => install.phase === "downloading" || install.phase === "installing";
+
+function setInstall(phase, progress = 0) {
+  const changedPhase = phase !== install.phase;
+  install = { phase, progress };
+  // The menu only changes with the phase. Progress only goes to the window.
+  if (changedPhase) refreshTray();
+  else if (win) win.webContents.send("settings:changed", getSettings());
+}
+
+// Downloads the new version, puts it in place and restarts into it.
+async function installUpdate() {
+  if (!update || updating()) return;
+  if (!canSelfUpdate()) return downloadUpdate();
+  const release = update;
+  let work = null;
+  try {
+    setInstall("downloading");
+    work = await fs.promises.mkdtemp(path.join(app.getPath("temp"), "keepsy-update-"));
+    const file = path.join(work, isMac ? "Keepsy-mac.dmg" : "Keepsy-Setup.exe");
+    await installer.download(release, file, {
+      fetch: (url, options) => net.fetch(url, options),
+      onProgress: (percent) => {
+        if (percent !== install.progress) setInstall("downloading", percent);
+      },
+    });
+    setInstall("installing", 100);
+    if (isMac) {
+      await installer.installMac(file, { version: release.version, execPath: process.execPath, work });
+      await fs.promises.rm(work, { recursive: true, force: true });
+      app.relaunch();
+    } else {
+      // The installer keeps running from the temporary folder, so it stays.
+      await installer.installWindows(file);
+    }
+    app.quit();
+  } catch (err) {
+    console.error("Update failed:", err);
+    if (work) await fs.promises.rm(work, { recursive: true, force: true }).catch(() => {});
+    setInstall("failed");
+  }
 }
 
 // Everything the settings view shows.
@@ -206,6 +258,8 @@ function getSettings() {
     version: app.getVersion(),
     latest: update ? update.version : null,
     lastCheck,
+    canInstall: canSelfUpdate(),
+    install,
     theme: nativeTheme.themeSource,
     openAtLogin: app.getLoginItemSettings().openAtLogin,
     paused,
@@ -230,18 +284,28 @@ function showClipsFile() {
   shell.showItemInFolder(store.file);
 }
 
+function openSettings() {
+  showWindow();
+  win.webContents.send("settings:open");
+}
+
+function updateMenuItem() {
+  if (updating()) return { label: "Updating Keepsy…", enabled: false };
+  if (!canSelfUpdate()) return { label: `Download update (${update.version})`, click: downloadUpdate };
+  // Opens Settings too, so you can watch the progress.
+  return {
+    label: `Update to ${update.version} and restart`,
+    click: () => { openSettings(); installUpdate(); },
+  };
+}
+
 function buildTrayMenu() {
   const login = app.getLoginItemSettings().openAtLogin;
-  const updateItems = update
-    ? [
-        { label: `Download update (${update.version})`, click: downloadUpdate },
-        { type: "separator" },
-      ]
-    : [];
+  const updateItems = update ? [updateMenuItem(), { type: "separator" }] : [];
   return Menu.buildFromTemplate([
     ...updateItems,
     { label: `Open Keepsy    ${hotkeyLabel()}`, click: showWindow },
-    { label: "Settings…", click: () => { showWindow(); win.webContents.send("settings:open"); } },
+    { label: "Settings…", click: openSettings },
     { type: "separator" },
     {
       label: "Pause saving",
@@ -310,6 +374,7 @@ ipcMain.handle("settings:get", () => getSettings());
 ipcMain.handle("settings:set", (_e, key, value) => { setSetting(key, value); return getSettings(); });
 ipcMain.handle("update:check", () => checkForUpdate());
 ipcMain.handle("update:download", () => downloadUpdate());
+ipcMain.handle("update:install", () => { installUpdate(); });
 ipcMain.handle("clips:clear", () => { store.clearUnpinned(); broadcast(); });
 ipcMain.handle("app:open-link", (_e, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -341,6 +406,9 @@ app.whenReady().then(async () => {
   registerHotkey();
   refreshTray();
   pollClipboard();
+  if (isMac && app.isPackaged) {
+    installer.cleanUp(process.execPath).catch((err) => console.error("Cleanup failed:", err));
+  }
   checkForUpdate();
   setInterval(checkForUpdate, UPDATE_CHECK_MS);
 

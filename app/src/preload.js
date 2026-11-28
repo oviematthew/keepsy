@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("keepsy", {
   setSetting: (key, value) => ipcRenderer.invoke("settings:set", key, value),
   checkUpdate: () => ipcRenderer.invoke("update:check"),
   downloadUpdate: () => ipcRenderer.invoke("update:download"),
+  installUpdate: () => ipcRenderer.invoke("update:install"),
   clearHistory: () => ipcRenderer.invoke("clips:clear"),
   onSettings: (fn) => ipcRenderer.on("settings:changed", (_e, s) => fn(s)),
   onOpenSettings: (fn) => ipcRenderer.on("settings:open", () => fn()),

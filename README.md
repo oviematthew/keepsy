@@ -93,12 +93,21 @@ Workflow permissions** and choose **Read and write permissions**.
 
 The landing page download buttons pick up the new release automatically.
 
-Installed copies don't update themselves. Keepsy checks the latest GitHub
-Release at launch and every 6 hours. When there's a newer one, its menu shows
-**Download update**. You can also check from **Settings** (the gear button,
-**Settings…** in the menu, or ⌘, / Ctrl+,), which shows the current version. The tag must match the version in `app/package.json`, or
-the notice stays after installing. If you fork the repo, change the address in
-`app/src/update.js`.
+Keepsy checks the latest GitHub Release at launch and every 6 hours. When
+there's a newer one, **Settings** (the gear button, **Settings…** in the menu, or
+⌘, / Ctrl+,) and the menu offer **Update and restart**. Keepsy downloads the
+installer, checks it against the checksum GitHub publishes, installs it and
+opens again. Nothing is installed until you click.
+
+- Versions up to 1.0.6 can't do this, so install the first version that can by
+  hand.
+- A copy that can't replace itself (a development build, or a Mac app run from
+  the .dmg) opens the download in your browser instead.
+- The tag must match the version in `app/package.json`, or the update fails on
+  Mac and the notice stays on Windows.
+- If you fork the repo, change the address in `app/src/update.js` and
+  `app/src/install.js`. On Mac, also keep `APP_ID` in `install.js` the same as
+  `appId` in `app/package.json`.
 
 ## Building on your own machine (optional)
 

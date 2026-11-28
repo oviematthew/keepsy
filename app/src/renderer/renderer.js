@@ -163,17 +163,53 @@ $("confirm").addEventListener("click", (e) => { if (e.target === $("confirm")) c
 // ---------- settings ----------
 let clearTimer = null;
 
-function showSettings(s) {
-  $("version").textContent = `Keepsy ${s.version}`;
-  $("download").hidden = !s.latest;
+let checkingNow = false; // true while the check button shows its spinner
+let latestSettings = null;
+
+function showUpdates() {
+  const s = latestSettings;
+  const { phase, progress } = s.install;
+  const busy = phase === "downloading" || phase === "installing";
+
+  $("check").disabled = checkingNow || busy;
+  $("check").classList.toggle("loading", checkingNow);
+  $("check").textContent = checkingNow ? "Checking…" : "Check for updates";
+
   let status = "Not checked yet.";
   if (s.lastCheck) {
     const time = new Date(s.lastCheck.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     if (s.lastCheck.failed) status = `Couldn't check at ${time}. Check your connection and try again.`;
-    else status = `No newer version found. Checked at ${time}.`;
+    else status = `You're up to date. Checked at ${time}.`;
   }
-  if (s.latest) status = `Version ${s.latest} is available.`;
-  $("update-status").textContent = status;
+  if (s.latest) {
+    status = `Version ${s.latest} is available.`;
+    if (!s.canInstall && isMac) status += " To update from here, move Keepsy to your Applications folder.";
+  }
+  if (busy) status = `${phase === "downloading" ? "Downloading" : "Installing"} version ${s.latest}. Keepsy restarts when it's done.`;
+  if (phase === "failed") status = "The update didn't finish. Try again, or download it yourself.";
+  if (checkingNow) status = "Looking for a newer version…";
+  // Only change the text when it differs, so screen readers aren't repeated to.
+  if ($("update-status").textContent !== status) $("update-status").textContent = status;
+
+  let label = s.canInstall ? "Update and restart" : "Download";
+  if (phase === "failed") label = "Try again";
+  if (phase === "downloading") label = `Downloading ${progress}%`;
+  if (phase === "installing") label = "Installing…";
+  $("install").textContent = label;
+  $("install").hidden = !s.latest;
+  $("install").disabled = busy || checkingNow;
+  $("install").classList.toggle("loading", busy);
+  $("download").hidden = !(s.latest && phase === "failed");
+  $("progress").hidden = !busy;
+  // Without a value the bar shows that something is happening, with no percentage.
+  if (phase === "installing") $("progress").removeAttribute("value");
+  else $("progress").value = progress;
+}
+
+function showSettings(s) {
+  latestSettings = s;
+  $("version").textContent = `Keepsy ${s.version}`;
+  showUpdates();
   [...$("themes").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeChoice === s.theme));
   $("login").checked = s.openAtLogin;
   $("paused").checked = s.paused;
@@ -207,13 +243,20 @@ function closeSettings() {
 $("open-settings").addEventListener("click", openSettings);
 $("back").addEventListener("click", closeSettings);
 $("check").addEventListener("click", async () => {
-  $("check").disabled = true;
-  $("update-status").textContent = "Checking…";
+  checkingNow = true;
+  showUpdates();
   try {
-    showSettings(await api.checkUpdate());
+    // A fast answer still shows the spinner long enough to be seen.
+    const [s] = await Promise.all([api.checkUpdate(), new Promise((done) => setTimeout(done, 700))]);
+    latestSettings = s;
   } finally {
-    $("check").disabled = false;
+    checkingNow = false;
+    showSettings(latestSettings);
   }
+});
+$("install").addEventListener("click", () => {
+  if (latestSettings.canInstall) api.installUpdate();
+  else api.downloadUpdate();
 });
 $("download").addEventListener("click", () => api.downloadUpdate());
 $("themes").addEventListener("click", async (e) => {
