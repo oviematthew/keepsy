@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import DemoUpdates from "@/components/DemoUpdates";
 
 export type Panel = "settings" | "file";
 type Theme = "system" | "light" | "dark";
@@ -31,7 +32,6 @@ type Props = {
 // The demo's versions of the app's Settings view and its "show clips.json" button.
 export default function DemoPanel({ panel, json, count, pinned, paused, onPause, confirmDelete, onConfirmDelete, onClear, onFile, onClose }: Props) {
   const [theme, setTheme] = useState<Theme>("system");
-  const [checked, setChecked] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
 
@@ -77,15 +77,7 @@ export default function DemoPanel({ panel, json, count, pinned, paused, onPause,
       ) : (
         <>
           <h4>Updates</h4>
-          <div className="demo-card">
-            <div className="demo-row">
-              <span>Current version</span>
-              <button type="button" className="demo-button" onClick={() => setChecked(true)}>Check for updates</button>
-            </div>
-            <p className="demo-row demo-hint" role="status">
-              {checked ? "This is a demo. The app asks GitHub for a newer version." : "The app shows its version here."}
-            </p>
-          </div>
+          <DemoUpdates />
 
           <h4>General</h4>
           <div className="demo-card">

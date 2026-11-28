@@ -184,11 +184,26 @@ kbd {
 .demo-row dd { margin: 0; flex: none; }
 .demo-row kbd { background: var(--d-bg); color: var(--d-text); border-color: var(--d-edge); font-size: 11px; }
 .demo-hint { display: block; font-size: 12px; color: var(--d-soft); }
-p.demo-hint.demo-row { display: flex; }
 .demo-panel > p { margin: 8px 4px; }
 .demo-panel pre { margin: 0; padding: 12px; overflow-x: auto; border-radius: 10px; background: var(--d-bg-2); font: 12px/1.6 var(--mono); font-variant-ligatures: none; }
 .demo-button { flex: none; padding: 8px 11px; border: 1px solid var(--d-edge); border-radius: 7px; background: var(--d-bg); color: var(--d-text); font: 600 12px/1 var(--sans); cursor: pointer; }
-.demo-button.danger { background: var(--plum); border-color: var(--plum); color: #fff; }
+.demo-button.danger, .demo-button.primary { background: var(--plum); border-color: var(--plum); color: #fff; }
+.demo-button { font-variant-numeric: tabular-nums; }
+.demo-button:disabled { opacity: .6; cursor: default; }
+/* A spinner inside a button that's working. */
+.demo-button.loading { display: inline-flex; align-items: center; gap: 7px; }
+.demo-button.loading::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .demo-button.loading::before { animation: demo-spin .7s linear infinite; }
+  @keyframes demo-spin { to { transform: rotate(360deg); } }
+}
+.demo-update { flex-wrap: wrap; row-gap: 8px; }
+.demo-update p { flex: 1 1 150px; margin: 0; }
+.demo-update button { margin-left: auto; }
+.demo-update progress { flex: 1 0 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--d-bg); }
+.demo-update progress::-webkit-progress-bar { background: var(--d-bg); }
+.demo-update progress::-webkit-progress-value { background: var(--plum); }
+.demo-update progress::-moz-progress-bar { background: var(--plum); }
 .demo-segmented { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--d-bg); }
 .demo-segmented button { padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: var(--d-soft); font: 500 12px/1 var(--sans); cursor: pointer; }
 .demo-segmented button[aria-pressed="true"] { background: var(--d-text); color: var(--d-bg); }
@@ -259,6 +274,7 @@ label.demo-row { cursor: pointer; }
 /* install */
 .install { padding: 16px 0 112px; }
 .install-intro { color: var(--text-soft); margin: 20px 0 44px; max-width: 36em; }
+.install-update { margin-top: 24px; }
 .install-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .install-cols > div { background: var(--surface); border-radius: 18px; padding: 32px; border: 1px solid var(--border); }
 .install h3 { font-size: 24px; font-weight: 700; margin-bottom: 18px; letter-spacing: -0.015em; }

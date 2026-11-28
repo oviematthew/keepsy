@@ -90,7 +90,7 @@ export default function Home() {
             <h2 id="local-h">Your clips stay on your computer.</h2>
             <p>
               No account, no cloud, no tracking. Your history lives in one plain JSON file you
-              can open, back up or delete. Keepsy only goes online to ask GitHub if there&rsquo;s a newer version. Your clips are never sent.
+              can open, back up or delete. Keepsy only goes online to check GitHub for a newer version and download it when you ask. Your clips are never sent.
             </p>
             <div className="findfile">
               <h3>Find your clips.json</h3>
@@ -173,6 +173,11 @@ export default function Home() {
               </ol>
             </div>
           </div>
+          <p className="install-update">
+            <b>Updating:</b> open Settings in Keepsy, click <b>Check for updates</b>, then{" "}
+            <b>Update and restart</b>. Keepsy downloads the new version, installs it and
+            opens again. Your clips and settings stay.
+          </p>
         </section>
 
         <section className="final wrap">
