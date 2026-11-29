@@ -64,7 +64,7 @@ export default function DemoPanel({ panel, json, count, pinned, paused, onPause,
     <div className="demo-panel" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
       <div className="demo-panel-head">
         <button ref={back} type="button" className="demo-icon" onClick={onClose} aria-label="Back to clips" title="Back (esc)">
-          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4 6 10l6 6" /></svg>
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4 6 10l6 6" /></svg>
         </button>
         <h3>{panel === "settings" ? "Settings" : "clips.json"}</h3>
       </div>

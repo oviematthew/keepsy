@@ -74,7 +74,7 @@ body {
 }
 .icon-button:hover { background: var(--bg-2); color: var(--text); }
 .icon-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.icon-button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .theme-toggle .moon { display: none; }
 @media (prefers-color-scheme: light) {
   .theme-toggle .sun { display: none; }
@@ -203,8 +203,8 @@ label.row { cursor: pointer; }
 .shortcuts .row { padding-block: 8px; }
 .shortcuts dd { flex: none; }
 .shortcuts kbd { margin-right: 0; margin-left: 3px; }
-/* The gear is drawn on a larger grid, so it needs a heavier line to match. */
-#open-settings svg { width: 18px; height: 18px; stroke-width: 2; }
+/* The gear's view box is larger, so its line needs to be thicker to match. */
+#open-settings svg { stroke-width: 2.34; }
 
 /* "Delete this clip?" sits over the window, below the title bar. */
 .confirm { position: absolute; inset: 36px 0 0; display: grid; place-items: end center; padding: 14px; background: rgba(0, 0, 0, .4); }

@@ -1,7 +1,7 @@
 {
   "name": "keepsy",
   "productName": "Keepsy",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Everything you copy, kept on your computer.",
   "main": "src/main.js",
   "author": "Ovie Matthew",
