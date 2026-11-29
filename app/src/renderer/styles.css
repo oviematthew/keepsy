@@ -137,6 +137,8 @@ body {
 .delete:hover { background: rgba(0,0,0,.25); color: #fff; }
 .delete svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .pin-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brass); }
+.copied { padding: 2px 8px; border-radius: 999px; background: #fff; color: var(--plum); font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .list, .empty { grid-row: 3; min-height: 0; }
 .empty[hidden] { display: none; }

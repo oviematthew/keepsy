@@ -226,7 +226,7 @@ export default function LiveDemo() {
                   <Glyph clip={c} />
                   <span className="demo-text">{c.text.trim()}</span>
                   <span className="demo-when">
-                    {copied === c.id ? "Copied" : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
+                    {copied === c.id ? <b className="demo-copied">Copied</b> : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
                   </span>
                   <button
                     type="button"

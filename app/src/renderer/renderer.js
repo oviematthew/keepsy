@@ -14,6 +14,10 @@ let selected = 0;
 let filter = "all";
 let seen = new Set();
 let isMac = true;
+const COPIED_MS = 1000; // how long "Copied" shows before the window closes
+let copiedId = null;
+let copiedTimer = null;
+let closeAfterCopy = false;
 
 const ICONS = {
   text: '<svg viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
@@ -70,7 +74,9 @@ function render() {
       return `<li class="clip is-${c.type}${fresh}" role="option" data-i="${i}" aria-selected="${i === selected}">
         ${glyph}
         <div class="body"><div class="text">${esc(c.text.trim().slice(0, 400))}</div></div>
-        <span class="when">${c.pinned ? '<span class="pin-dot" title="Pinned"></span>' : ""}${ago(c.lastUsedAt)}</span>
+        <span class="when">${c.id === copiedId
+          ? '<span class="copied">Copied</span>'
+          : `${c.pinned ? '<span class="pin-dot" title="Pinned"></span>' : ""}${ago(c.lastUsedAt)}`}</span>
         <button class="delete" type="button" tabindex="-1" aria-label="Delete clip" title="Delete from clips.json">${TRASH}</button>
       </li>`;
     })
@@ -91,6 +97,37 @@ function select(i) {
 }
 
 const current = () => view[selected];
+
+// ---------- copying ----------
+function resetCopied() {
+  clearTimeout(copiedTimer);
+  copiedId = null;
+  closeAfterCopy = false;
+  $("announce").textContent = "";
+}
+
+async function copy(c) {
+  if (!(await api.copy(c.id))) return;
+  resetCopied();
+  copiedId = c.id;
+  closeAfterCopy = true;
+  $("announce").textContent = "Copied"; // read out by screen readers
+  // A copied clip moves up the list, so the highlight goes with it.
+  const at = view.findIndex((x) => x.id === c.id);
+  if (at >= 0) selected = at;
+  render();
+  copiedTimer = setTimeout(() => {
+    const close = closeAfterCopy;
+    resetCopied();
+    render();
+    if (close) api.hide();
+  }, COPIED_MS);
+}
+
+// Doing anything else while "Copied" shows keeps the window open.
+const stayOpen = () => { closeAfterCopy = false; };
+document.addEventListener("pointerdown", stayOpen, true);
+document.addEventListener("keydown", stayOpen, true);
 
 $q.addEventListener("input", () => { selected = 0; apply(); });
 
@@ -124,7 +161,7 @@ $list.addEventListener("click", (e) => {
   const c = view[+li.dataset.i];
   if (e.target.closest(".delete")) { requestDelete(c); return; }
   if (c.type === "link" && (e.metaKey || e.ctrlKey)) api.openLink(c.text.trim());
-  else api.copy(c.id);
+  else copy(c);
 });
 
 // ---------- delete confirmation ----------
@@ -303,7 +340,7 @@ document.addEventListener("keydown", (e) => {
   const c = current();
   if (e.key === "ArrowDown") { e.preventDefault(); select(selected + 1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); select(selected - 1); }
-  else if (e.key === "Enter" && c) { e.preventDefault(); api.copy(c.id); }
+  else if (e.key === "Enter" && c) { e.preventDefault(); copy(c); }
   else if (e.key === "Escape") { if ($q.value) { $q.value = ""; apply(); } else api.hide(); }
   else if (mod && e.key.toLowerCase() === "p" && c) { e.preventDefault(); api.pin(c.id); }
   else if (mod && e.key === "Backspace" && c) { e.preventDefault(); requestDelete(c); }
@@ -316,7 +353,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 api.onUpdate((next) => { clips = next; apply(); });
-api.onShown(() => { closeConfirm(); closeSettings(); selected = 0; $q.select(); apply(); });
+api.onShown(() => { resetCopied(); closeConfirm(); closeSettings(); selected = 0; $q.select(); apply(); });
 
 (async () => {
   const meta = await api.meta();

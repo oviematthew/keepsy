@@ -355,14 +355,13 @@ function createTray() {
 }
 
 ipcMain.handle("clips:list", () => store.list());
+// The window says "Copied" before asking to close, so this leaves it open.
 ipcMain.handle("clips:copy", async (_e, id) => {
   const c = store.touch(id);
-  if (c) {
-    lastText = c.text; // don't re-add our own write
-    await clipboard.writeText(c.text);
-    broadcast();
-  }
-  hideWindow();
+  if (!c) return false;
+  lastText = c.text; // don't re-add our own write
+  await clipboard.writeText(c.text);
+  broadcast();
   return true;
 });
 ipcMain.handle("clips:pin", (_e, id) => { store.togglePin(id); broadcast(); });
