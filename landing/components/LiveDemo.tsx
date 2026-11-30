@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import DemoPanel, { type Panel } from "@/components/DemoPanel";
 import DemoConfirm from "@/components/DemoConfirm";
+import DemoText from "@/components/DemoText";
 
 type Kind = "text" | "link" | "color" | "code" | "json" | "email";
 type Clip = { id: number; text: string; type: Kind; pinned?: boolean; at: number; fresh?: boolean };
@@ -32,7 +33,7 @@ const SEED: Clip[] = [
   { id: 1, text: "#C9A227", type: "color", pinned: true, at: now - 86400e3 * 2 },
   { id: 2, text: "Meeting moved to Thursday at 2pm, same room.", type: "text", at: now - 60e3 * 3 },
   { id: 3, text: "https://github.com/oviematthew", type: "link", at: now - 60e3 * 14 },
-  { id: 4, text: "const total = items.reduce((sum, i) => sum + i.price, 0);\nreturn total;", type: "code", at: now - 60e3 * 52 },
+  { id: 4, text: "const total = items.reduce(\n  (sum, item) => sum + item.price,\n  0,\n);\n\nreturn total;", type: "code", at: now - 60e3 * 52 },
   { id: 5, text: '{ "theme": "dark", "beta": true }', type: "json", at: now - 3600e3 * 3 },
   { id: 6, text: "hello@keepsy.app", type: "email", at: now - 3600e3 * 26 },
 ];
@@ -78,6 +79,9 @@ export default function LiveDemo() {
   const [confirmDelete, setConfirmDelete] = useState(true);
   const [pending, setPending] = useState<Clip | null>(null);
   pausedRef.current = paused;
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const toggleExpanded = (id: number) =>
+    setExpanded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   useEffect(() => {
     const onCopy = () => {
@@ -128,6 +132,10 @@ export default function LiveDemo() {
     else if (mod && e.key.toLowerCase() === "p" && clip) {
       e.preventDefault();
       setClips((prev) => prev.map((c) => (c.id === clip.id ? { ...c, pinned: !c.pinned } : c)));
+    } else if (mod && e.key.toLowerCase() === "e" && clip) {
+      e.preventDefault();
+      // Only where the row has a "Show more" or "Show less" button.
+      listRef.current?.children[selected]?.querySelector<HTMLButtonElement>(".demo-expand")?.click();
     } else if (mod && e.key === "Backspace" && clip) {
       e.preventDefault();
       requestDelete(clip);
@@ -218,13 +226,18 @@ export default function LiveDemo() {
               {view.map((c, i) => (
                 <li
                   key={c.id}
-                  className={`demo-clip is-${c.type}${c.fresh ? " fresh" : ""}`}
+                  className={`demo-clip is-${c.type}${c.fresh ? " fresh" : ""}${expanded.includes(c.id) ? " expanded" : ""}`}
                   aria-selected={i === selected}
                   onMouseEnter={() => setSel(i)}
                   onClick={() => copy(c)}
                 >
                   <Glyph clip={c} />
-                  <span className="demo-text">{c.text.trim()}</span>
+                  <DemoText
+                    text={c.text}
+                    canExpand={c.type === "code" || c.type === "json"}
+                    open={expanded.includes(c.id)}
+                    onToggle={() => toggleExpanded(c.id)}
+                  />
                   <span className="demo-when">
                     {copied === c.id ? <b className="demo-copied">Copied</b> : (<>{c.pinned && <i className="pin" title="Pinned" />}{ago(c.at)}</>)}
                   </span>

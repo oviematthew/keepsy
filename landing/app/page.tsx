@@ -8,7 +8,7 @@ import { GITHUB } from "@/lib/site";
 const KINDS = [
   { swatch: "#C9A227", title: "Colors", body: "Hex codes show the actual color, so you can tell #C9A227 from #C92A27 at a glance." },
   { glyph: "link", title: "Links", body: "Links stay clickable. Hold ⌘ or Ctrl and click to open one in your browser." },
-  { glyph: "code", title: "Code and JSON", body: "Snippets keep their line breaks and show in a monospace font." },
+  { glyph: "code", title: "Code and JSON", body: "Snippets keep their line breaks in a monospace font. Expand long ones to read them in full." },
   { pin: true, title: "Pinned clips", body: "Pin the things you paste every week. They stay at the top and never get cleared." },
 ];
 
@@ -75,9 +75,10 @@ export default function Home() {
               </p>
               <dl className="shortcuts">
                 <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move through clips</dd></div>
-                <div><dt><kbd>↵</kbd></dt><dd>Copy the clip and close</dd></div>
+                <div><dt><kbd>↵</kbd></dt><dd>Copy the clip</dd></div>
                 <div><dt><kbd>⌘</kbd><kbd>P</kbd></dt><dd>Pin or unpin</dd></div>
                 <div><dt><kbd>⌘</kbd><kbd>⌫</kbd></dt><dd>Delete the clip</dd></div>
+                <div><dt><kbd>⌘</kbd><kbd>E</kbd></dt><dd>Expand or collapse code</dd></div>
                 <div><dt><kbd>tab</kbd></dt><dd>Switch filter</dd></div>
                 <div><dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Open settings</dd></div>
               </dl>

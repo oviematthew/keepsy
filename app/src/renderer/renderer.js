@@ -14,10 +14,10 @@ let selected = 0;
 let filter = "all";
 let seen = new Set();
 let isMac = true;
-const COPIED_MS = 1000; // how long "Copied" shows before the window closes
+const COPIED_MS = 1500; // how long "Copied" shows on a clip
 let copiedId = null;
 let copiedTimer = null;
-let closeAfterCopy = false;
+const expanded = new Set(); // ids of code clips shown in full
 
 const ICONS = {
   text: '<svg viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
@@ -54,6 +54,26 @@ function apply() {
   render();
 }
 
+// Code and JSON clips that are cut off can be opened up.
+const isBlock = (c) => c.type === "code" || c.type === "json";
+
+// Shows the "Show more" button only where there is more to show.
+function markExpandable() {
+  $list.querySelectorAll(".expand").forEach((button) => {
+    const li = button.closest(".clip");
+    const c = view[+li.dataset.i];
+    const text = li.querySelector(".text");
+    if (!c || !text.clientHeight) return; // the list isn't on screen
+    button.hidden = !(expanded.has(c.id) || c.text.trim().length > 400 || text.scrollHeight > text.clientHeight + 1);
+  });
+}
+
+function toggleExpanded(c) {
+  if (!expanded.delete(c.id)) expanded.add(c.id);
+  selected = view.indexOf(c);
+  render();
+}
+
 function render() {
   $empty.hidden = view.length > 0;
   if (!view.length && clips.length) {
@@ -64,6 +84,10 @@ function render() {
     $empty.querySelector("p:last-child").textContent = "Copy something anywhere on your computer and it lands here.";
   }
 
+  // Redrawing the list shouldn't scroll an open code block back to its top.
+  const scrolled = new Map(
+    [...$list.querySelectorAll(".clip.expanded")].map((li) => [li.dataset.id, li.querySelector(".text").scrollTop]),
+  );
   $list.innerHTML = view
     .map((c, i) => {
       const glyph =
@@ -71,9 +95,15 @@ function render() {
           ? `<span class="glyph swatch" data-color="${esc(c.text.trim())}"></span>`
           : `<span class="glyph">${ICONS[c.type] || ICONS.text}</span>`;
       const fresh = !seen.has(c.id) && seen.size ? " fresh" : "";
-      return `<li class="clip is-${c.type}${fresh}" role="option" data-i="${i}" aria-selected="${i === selected}">
+      const open = expanded.has(c.id);
+      // Open blocks keep the first line's indentation.
+      const text = open ? c.text.replace(/^\s*\n/, "").trimEnd() : c.text.trim().slice(0, 400);
+      const more = isBlock(c)
+        ? `<button class="expand" type="button" tabindex="-1" aria-expanded="${open}" title="${open ? "Collapse" : "Expand"} (${isMac ? "⌘" : "Ctrl+"}E)" hidden>${open ? "Show less" : "Show more"}</button>`
+        : "";
+      return `<li class="clip is-${c.type}${fresh}${open ? " expanded" : ""}" role="option" data-i="${i}" data-id="${esc(String(c.id))}" aria-selected="${i === selected}">
         ${glyph}
-        <div class="body"><div class="text">${esc(c.text.trim().slice(0, 400))}</div></div>
+        <div class="body"><div class="text">${esc(text)}</div>${more}</div>
         <span class="when">${c.id === copiedId
           ? '<span class="copied">Copied</span>'
           : `${c.pinned ? '<span class="pin-dot" title="Pinned"></span>' : ""}${ago(c.lastUsedAt)}`}</span>
@@ -84,16 +114,21 @@ function render() {
   // CSP blocks inline style attributes, so set swatch colours via the DOM.
   $list.querySelectorAll(".swatch").forEach((el) => (el.style.background = el.dataset.color));
   clips.forEach((c) => seen.add(c.id));
+  markExpandable();
+  scrolled.forEach((top, id) => {
+    const block = $list.querySelector(`.clip.expanded[data-id="${CSS.escape(id)}"] .text`);
+    if (block) block.scrollTop = top;
+  });
   $("count").textContent = `${clips.length} saved, ${clips.filter((c) => c.pinned).length} pinned`;
   const el = $list.children[selected];
   if (el) el.scrollIntoView({ block: "nearest" });
 }
 
-function select(i) {
+function select(i, scroll = true) {
   if (!view.length) return;
   selected = (i + view.length) % view.length;
   [...$list.children].forEach((el, idx) => el.setAttribute("aria-selected", idx === selected));
-  $list.children[selected].scrollIntoView({ block: "nearest" });
+  if (scroll) $list.children[selected].scrollIntoView({ block: "nearest" });
 }
 
 const current = () => view[selected];
@@ -102,7 +137,6 @@ const current = () => view[selected];
 function resetCopied() {
   clearTimeout(copiedTimer);
   copiedId = null;
-  closeAfterCopy = false;
   $("announce").textContent = "";
 }
 
@@ -110,24 +144,16 @@ async function copy(c) {
   if (!(await api.copy(c.id))) return;
   resetCopied();
   copiedId = c.id;
-  closeAfterCopy = true;
   $("announce").textContent = "Copied"; // read out by screen readers
   // A copied clip moves up the list, so the highlight goes with it.
   const at = view.findIndex((x) => x.id === c.id);
   if (at >= 0) selected = at;
   render();
   copiedTimer = setTimeout(() => {
-    const close = closeAfterCopy;
     resetCopied();
     render();
-    if (close) api.hide();
   }, COPIED_MS);
 }
-
-// Doing anything else while "Copied" shows keeps the window open.
-const stayOpen = () => { closeAfterCopy = false; };
-document.addEventListener("pointerdown", stayOpen, true);
-document.addEventListener("keydown", stayOpen, true);
 
 $q.addEventListener("input", () => { selected = 0; apply(); });
 
@@ -153,13 +179,14 @@ document.getElementById("theme").addEventListener("click", () => {
 
 $list.addEventListener("mousemove", (e) => {
   const li = e.target.closest(".clip");
-  if (li && +li.dataset.i !== selected) select(+li.dataset.i);
+  if (li && +li.dataset.i !== selected) select(+li.dataset.i, false);
 });
 $list.addEventListener("click", (e) => {
   const li = e.target.closest(".clip");
   if (!li) return;
   const c = view[+li.dataset.i];
   if (e.target.closest(".delete")) { requestDelete(c); return; }
+  if (e.target.closest(".expand")) { toggleExpanded(c); $q.focus(); return; }
   if (c.type === "link" && (e.metaKey || e.ctrlKey)) api.openLink(c.text.trim());
   else copy(c);
 });
@@ -343,6 +370,11 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Enter" && c) { e.preventDefault(); copy(c); }
   else if (e.key === "Escape") { if ($q.value) { $q.value = ""; apply(); } else api.hide(); }
   else if (mod && e.key.toLowerCase() === "p" && c) { e.preventDefault(); api.pin(c.id); }
+  else if (mod && e.key.toLowerCase() === "e" && c) {
+    e.preventDefault();
+    const button = $list.children[selected].querySelector(".expand");
+    if (button && !button.hidden) toggleExpanded(c);
+  }
   else if (mod && e.key === "Backspace" && c) { e.preventDefault(); requestDelete(c); }
   else if (e.key === "Tab") {
     e.preventDefault();
@@ -353,7 +385,9 @@ document.addEventListener("keydown", (e) => {
 });
 
 api.onUpdate((next) => { clips = next; apply(); });
-api.onShown(() => { resetCopied(); closeConfirm(); closeSettings(); selected = 0; $q.select(); apply(); });
+// Runs when the window is resized and when the list comes back into view.
+new ResizeObserver(markExpandable).observe($list);
+api.onShown(() => { expanded.clear(); resetCopied(); closeConfirm(); closeSettings(); selected = 0; $q.select(); apply(); });
 
 (async () => {
   const meta = await api.meta();

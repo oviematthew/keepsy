@@ -355,7 +355,7 @@ function createTray() {
 }
 
 ipcMain.handle("clips:list", () => store.list());
-// The window says "Copied" before asking to close, so this leaves it open.
+// Copying leaves the window open.
 ipcMain.handle("clips:copy", async (_e, id) => {
   const c = store.touch(id);
   if (!c) return false;

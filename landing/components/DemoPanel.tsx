@@ -8,8 +8,9 @@ type Theme = "system" | "light" | "dark";
 const SHORTCUTS: [string, string[]][] = [
   ["Open or hide Keepsy", ["⌘", "⇧", "V"]],
   ["Move through clips", ["↑", "↓"]],
-  ["Copy the clip and close", ["↵"]],
+  ["Copy the clip", ["↵"]],
   ["Pin or unpin", ["⌘", "P"]],
+  ["Expand or collapse code", ["⌘", "E"]],
   ["Delete the clip", ["⌘", "⌫"]],
   ["Switch filter", ["tab"]],
   ["Settings", ["⌘", ","]],
